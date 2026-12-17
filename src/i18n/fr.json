@@ -39,6 +39,19 @@
     "offlinePending": "Hors ligne · saisies en attente d'envoi : {{count}}. Vous pouvez continuer la saisie.",
     "synced": "Tout est synchronisé."
   },
+  "refusal": {
+    "network": "Hors ligne · cette action demande le réseau. Réessayez à son retour.",
+    "tooManyRequests": {
+      "at": "Trop de demandes en peu de temps. Réessayez à {{time}}.",
+      "later": "Trop de demandes en peu de temps. Réessayez dans quelques minutes."
+    },
+    "tooManyAttempts": {
+      "at": "Trop d'essais depuis ce réseau. Réessayez à {{time}}.",
+      "later": "Trop d'essais depuis ce réseau. Réessayez dans quelques minutes."
+    },
+    "deliveryFailed": "Le message n'a pas pu partir. Réessayez dans un instant : un nouveau code partira.",
+    "unknown": "Cette action n'a pas abouti. Réessayez dans un instant."
+  },
   "keypad": {
     "absent": "Absent",
     "ungraded": "Non noté",

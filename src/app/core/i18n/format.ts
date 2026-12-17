@@ -32,6 +32,15 @@ export function formatDate(
   return new Intl.DateTimeFormat(LOCALES[language], options).format(date).replace(/ /g, '\u00a0');
 }
 
+/** « 14:05 » in both languages — 24-hour clock, device time zone. */
+export function formatTime(date: Date, language: Language): string {
+  return new Intl.DateTimeFormat(LOCALES[language], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+}
+
 /**
  * The short date in two parts, for a chart axis where it is set on two lines:
  * \u00ab 12 \u00bb and \u00ab Mar \u00bb in English, \u00ab 12 \u00bb and \u00ab mars \u00bb in French.

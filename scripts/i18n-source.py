@@ -89,6 +89,33 @@ T = {
                        "Hors ligne · saisies en attente d'envoi : {{count}}. Vous pouvez continuer la saisie."),
     "synced": ("Everything is synced.", "Tout est synchronisé."),
   },
+  # Refusals every server call shares (HTTP foundation, `refusalMessage`). Shown
+  # only when the server gave no `detail` of its own — its `detail` comes first,
+  # already in the interface language. A route's own codes get their texts with
+  # its adapter. {{time}}: when the server allows a new try (`Retry-After`),
+  # « 14:05 ». Nothing is retried by itself: each text says what to do.
+  "refusal": {
+    "network": ("Offline · this action needs the network. Try again when it is back.",
+                "Hors ligne · cette action demande le réseau. Réessayez à son retour."),
+    "tooManyRequests": {
+      "at": ("Too many requests in a short time. Try again at {{time}}.",
+             "Trop de demandes en peu de temps. Réessayez à {{time}}."),
+      "later": ("Too many requests in a short time. Try again in a few minutes.",
+                "Trop de demandes en peu de temps. Réessayez dans quelques minutes."),
+    },
+    # 30 failed invitation codes from one network in an hour (Identity §10).
+    "tooManyAttempts": {
+      "at": ("Too many attempts from this network. Try again at {{time}}.",
+             "Trop d'essais depuis ce réseau. Réessayez à {{time}}."),
+      "later": ("Too many attempts from this network. Try again in a few minutes.",
+                "Trop d'essais depuis ce réseau. Réessayez dans quelques minutes."),
+    },
+    # The provider refused the message or did not answer: trying again sends a new code.
+    "deliveryFailed": ("The message could not be sent. Try again in a moment: a new code will be sent.",
+                       "Le message n'a pas pu partir. Réessayez dans un instant : un nouveau code partira."),
+    "unknown": ("This action did not go through. Try again in a moment.",
+                "Cette action n'a pas abouti. Réessayez dans un instant."),
+  },
   "keypad": {
     "absent": ("Absent", "Absent"),
     "ungraded": ("Not graded", "Non noté"),
