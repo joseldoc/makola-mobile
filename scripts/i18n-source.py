@@ -115,6 +115,18 @@ T = {
                        "Le message n'a pas pu partir. Réessayez dans un instant : un nouveau code partira."),
     "unknown": ("This action did not go through. Try again in a moment.",
                 "Cette action n'a pas abouti. Réessayez dans un instant."),
+    # The end of a session (issue #21): a renewal refused for good, shown on the
+    # welcome screen. Identity's own `detail` comes first; these texts follow its
+    # messages (messages*.properties) for when it gives none. `sessionExpired` is
+    # also the text of a session end without a code of its own.
+    "sessionExpired": ("Your session has ended. Sign in again with a new code.",
+                       "Votre session a pris fin. Reconnectez-vous avec un nouveau code."),
+    "accountSuspended": ("This account is suspended. Contact @makola support.",
+                         "Ce compte est suspendu. Contactez le support @makola."),
+    "accountClosed": ("This account is closed: it can no longer be used.",
+                      "Ce compte est clos : il ne sert plus."),
+    "accountClosurePending": ("This account is being closed: it can no longer be used until the closure takes effect. Contact @makola support to cancel it.",
+                              "La clôture de ce compte est en cours : il ne sert plus jusqu'à son échéance. Contactez le support @makola pour l'annuler."),
   },
   "keypad": {
     "absent": ("Absent", "Absent"),

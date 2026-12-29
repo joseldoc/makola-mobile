@@ -8,16 +8,22 @@ import {
 } from '@angular/router';
 
 import { Role, Session } from '@core/models/auth.model';
+import { MockSessionGrants } from '@core/services/mock-session-grants';
+import { SessionGrants } from '@core/services/session-grants';
 import { SessionStore } from '@core/store/session/session.store';
+import { restoreSession, seedSession, storedRecord } from '@core/testing/session';
 
 import { activeAccount } from './active-account.guard';
 
 const identifier = { channel: 'phone', value: '+242066123456' } as const;
 
 /** Launches the app on this stored session, then runs the guard. */
-function enter(role: Role, stored: Session): string | true {
-  localStorage.setItem('mk.session', JSON.stringify(stored));
-  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+async function enter(role: Role, stored: Session): Promise<string | true> {
+  TestBed.configureTestingModule({
+    providers: [provideRouter([]), { provide: SessionGrants, useClass: MockSessionGrants }],
+  });
+  seedSession(stored);
+  await restoreSession();
   const result = TestBed.runInInjectionContext(() =>
     activeAccount(role)({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
   );
@@ -30,9 +36,9 @@ describe('activeAccount — an account with two roles', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
-  it('lets in the space shown when its step 2 is done', () => {
+  it('lets in the space shown when its step 2 is done', async () => {
     expect(
-      enter('teacher', {
+      await enter('teacher', {
         id: 'a1',
         identifier,
         activeRole: 'teacher',
@@ -42,9 +48,9 @@ describe('activeAccount — an account with two roles', () => {
     expect(activeRole()).toBe('teacher');
   });
 
-  it('lets in the other space when ready, which becomes the one shown (a link, a notification)', () => {
+  it('lets in the other space when ready, which becomes the one shown (a link, a notification)', async () => {
     expect(
-      enter('parent', {
+      await enter('parent', {
         id: 'a1',
         identifier,
         activeRole: 'teacher',
@@ -53,12 +59,12 @@ describe('activeAccount — an account with two roles', () => {
     ).toBe(true);
     expect(activeRole()).toBe('parent');
     // Kept for the next launch: the last space shown.
-    expect(JSON.parse(localStorage.getItem('mk.session')!).activeRole).toBe('parent');
+    expect(storedRecord()?.activeRole).toBe('parent');
   });
 
-  it('refuses a space whose step 2 is not done: back to where the account stands, shown space unchanged', () => {
+  it('refuses a space whose step 2 is not done: back to where the account stands, shown space unchanged', async () => {
     expect(
-      enter('parent', {
+      await enter('parent', {
         id: 'a1',
         identifier,
         activeRole: 'teacher',
@@ -68,9 +74,14 @@ describe('activeAccount — an account with two roles', () => {
     expect(activeRole()).toBe('teacher');
   });
 
-  it('refuses a role the account does not hold', () => {
+  it('refuses a role the account does not hold', async () => {
     expect(
-      enter('parent', { id: 'a1', identifier, activeRole: 'teacher', roles: { teacher: 'ready' } }),
+      await enter('parent', {
+        id: 'a1',
+        identifier,
+        activeRole: 'teacher',
+        roles: { teacher: 'ready' },
+      }),
     ).toBe('/classroom');
     expect(activeRole()).toBe('teacher');
   });

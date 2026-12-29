@@ -24,6 +24,11 @@
   </main>
 
   <div class="welcome-footer">
+    @if (ended(); as message) {
+      <p class="ended" [class.is-warning]="message.tone === 'warning'" role="alert">
+        {{ message.text }}
+      </p>
+    }
     <app-footer-action [label]="'auth.welcome.signUp' | transloco" (pressed)="open('sign-up')" />
     <app-outlined-button
       [label]="'auth.welcome.signIn' | transloco"

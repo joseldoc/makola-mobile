@@ -8,10 +8,13 @@ import {
   provideRouter,
 } from '@angular/router';
 
-import { Identifier, Invitation, ParentalConsent } from '@core/models/auth.model';
+import { Identifier, Invitation, ParentalConsent, Session } from '@core/models/auth.model';
 import { formatIdentifier } from '@core/models/identifier';
 import { AuthApi } from '@core/services/auth-api';
+import { MockSessionGrants } from '@core/services/mock-session-grants';
+import { SessionGrants } from '@core/services/session-grants';
 import { SessionStore } from '@core/store/session/session.store';
+import { openingOf, restoreSession, seedSession } from '@core/testing/session';
 
 import { consentsRequired, guestOrJoining, joinEntry } from '../auth.routes';
 import { AuthFlowStore } from './auth.store';
@@ -34,23 +37,33 @@ function stubApi(required: ParentalConsent[]) {
     checkInvitation: vi.fn().mockResolvedValue(invitation),
     requiredConsents: vi.fn().mockResolvedValue(required),
     requestCode: vi.fn().mockResolvedValue({ resendIn: 45 }),
-    verifyCode: vi.fn().mockResolvedValue({
-      id: 'a1',
-      identifier: kenyan,
-      activeRole: 'parent',
-      roles: { parent: 'setup' },
-    }),
+    verifyCode: vi.fn().mockResolvedValue(
+      openingOf({
+        id: 'a1',
+        identifier: kenyan,
+        activeRole: 'parent',
+        roles: { parent: 'setup' },
+      }),
+    ),
     completeProfile: vi.fn(),
     saveAlerts: vi.fn(),
   };
 }
 
+/** The flow's providers: the server simulated, the mock's grants behind the session. */
+function providers(api: ReturnType<typeof stubApi>) {
+  return [
+    provideRouter([]),
+    AuthFlowStore,
+    { provide: AuthApi, useValue: api },
+    { provide: SessionGrants, useClass: MockSessionGrants },
+  ];
+}
+
 function setup(required: ParentalConsent[]) {
   localStorage.clear();
   const api = stubApi(required);
-  TestBed.configureTestingModule({
-    providers: [provideRouter([]), AuthFlowStore, { provide: AuthApi, useValue: api }],
-  });
+  TestBed.configureTestingModule({ providers: providers(api) });
   return { api, store: TestBed.inject(AuthFlowStore) };
 }
 
@@ -160,34 +173,31 @@ describe('consentsRequired — the consent screen’s guard', () => {
 });
 
 describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 November 2026)', () => {
-  const account = {
+  const account: Session = {
     id: 'a1',
     identifier: congolese,
     name: 'NKOUKA Joseph',
     activeRole: 'teacher',
     roles: { teacher: 'ready' },
-  } as const;
+  };
 
   /** A teacher signed in on this phone; the server simulated. */
-  function signedIn(required: ParentalConsent[] = []) {
+  async function signedIn(required: ParentalConsent[] = []) {
     localStorage.clear();
-    localStorage.setItem('mk.session', JSON.stringify(account));
     const api = stubApi(required);
-    api.verifyCode.mockResolvedValue({
-      ...account,
-      activeRole: 'parent',
-      roles: { teacher: 'ready', parent: 'setup' },
-    });
-    TestBed.configureTestingModule({
-      providers: [provideRouter([]), AuthFlowStore, { provide: AuthApi, useValue: api }],
-    });
+    api.verifyCode.mockResolvedValue(
+      openingOf({ ...account, activeRole: 'parent', roles: { teacher: 'ready', parent: 'setup' } }),
+    );
+    TestBed.configureTestingModule({ providers: providers(api) });
+    seedSession(account);
+    await restoreSession();
     return { api, store: TestBed.inject(AuthFlowStore), session: TestBed.inject(SessionStore) };
   }
 
   afterEach(() => localStorage.clear());
 
   it('join() starts the flow again for the account: what an earlier visit left is forgotten', async () => {
-    const { store } = signedIn();
+    const { store } = await signedIn();
     await store.checkInvitation('482913');
     store.declineInvitation('consents-declined');
 
@@ -201,7 +211,7 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
   });
 
   it('another contact is refused before any call — no SMS — and the message says what to do', async () => {
-    const { api, store } = signedIn();
+    const { api, store } = await signedIn();
     store.join();
     await store.checkInvitation('482913');
 
@@ -221,7 +231,7 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
   });
 
   it('the account’s own contact goes on — through the consents when the server asks for some', async () => {
-    const { api, store } = signedIn(BOTH);
+    const { api, store } = await signedIn(BOTH);
     store.join();
     await store.checkInvitation('730615');
 
@@ -232,7 +242,7 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
   });
 
   it('the acceptance opens the parent space of the same account, and ends the join', async () => {
-    const { api, store, session } = signedIn();
+    const { api, store, session } = await signedIn();
     store.join();
     await store.checkInvitation('482913');
     await store.submitContact(congolese);
@@ -250,7 +260,7 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
   });
 
   it('leaveJoin() forgets the join: the account goes back to the space it came from', async () => {
-    const { store, session } = signedIn();
+    const { store, session } = await signedIn();
     store.join();
     await store.checkInvitation('482913');
 
@@ -262,7 +272,7 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
   });
 
   it('signed out, a join left behind checks nothing: the guest flow is the usual one', async () => {
-    const { api, store, session } = signedIn();
+    const { api, store, session } = await signedIn();
     store.join();
     session.close();
     await store.checkInvitation('482913');
@@ -272,8 +282,8 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
     expect(api.requestCode).toHaveBeenCalledWith(kenyan, 'invitation');
   });
 
-  it('a sign-in or a sign-up from the welcome screen never joins', () => {
-    const { store } = signedIn();
+  it('a sign-in or a sign-up from the welcome screen never joins', async () => {
+    const { store } = await signedIn();
     store.join();
 
     store.start('sign-in');
@@ -283,21 +293,19 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
 });
 
 describe('AuthFlowStore — the space a sign-in opens (A-22)', () => {
-  const both = {
+  const both: Session = {
     id: 'a1',
     identifier: congolese,
     activeRole: 'teacher',
     roles: { teacher: 'ready', parent: 'ready' },
-  } as const;
+  };
 
   function setupWith(lastUsed: 'teacher' | 'parent') {
     localStorage.clear();
     localStorage.setItem('mk.last-space', JSON.stringify({ a1: lastUsed }));
     const api = stubApi([]);
-    api.verifyCode.mockResolvedValue(both);
-    TestBed.configureTestingModule({
-      providers: [provideRouter([]), AuthFlowStore, { provide: AuthApi, useValue: api }],
-    });
+    api.verifyCode.mockResolvedValue(openingOf(both));
+    TestBed.configureTestingModule({ providers: providers(api) });
     return { store: TestBed.inject(AuthFlowStore), session: TestBed.inject(SessionStore) };
   }
 
@@ -328,19 +336,18 @@ describe('joinEntry and guestOrJoining — the invitation screens’ guards (A-2
   const route = {} as ActivatedRouteSnapshot;
   const state = {} as RouterStateSnapshot;
 
-  function launch(stored?: unknown) {
+  async function launch(stored?: Session) {
     localStorage.clear();
-    if (stored) localStorage.setItem('mk.session', JSON.stringify(stored));
-    TestBed.configureTestingModule({
-      providers: [provideRouter([]), AuthFlowStore, { provide: AuthApi, useValue: stubApi([]) }],
-    });
+    TestBed.configureTestingModule({ providers: providers(stubApi([])) });
+    if (stored) seedSession(stored);
+    await restoreSession();
     return TestBed.inject(AuthFlowStore);
   }
   const run = (guard: CanActivateFn) => {
     const result = TestBed.runInInjectionContext(() => guard(route, state));
     return result instanceof UrlTree ? TestBed.inject(Router).serializeUrl(result) : result;
   };
-  const ready = {
+  const ready: Session = {
     id: 'a1',
     identifier: congolese,
     activeRole: 'parent',
@@ -349,22 +356,22 @@ describe('joinEntry and guestOrJoining — the invitation screens’ guards (A-2
 
   afterEach(() => localStorage.clear());
 
-  it('a guest: the invitation screens as before; the join entry only leads to them', () => {
-    const flow = launch();
+  it('a guest: the invitation screens as before; the join entry only leads to them', async () => {
+    const flow = await launch();
 
     expect(run(guestOrJoining)).toBe(true);
     expect(run(joinEntry)).toBe('/auth/invitation');
     expect(flow.joining()).toBe(false);
   });
 
-  it('a signed-in account typing the address goes back to its space', () => {
-    launch(ready);
+  it('a signed-in account typing the address goes back to its space', async () => {
+    await launch(ready);
 
     expect(run(guestOrJoining)).toBe('/parent-feed');
   });
 
-  it('a signed-in account entering through the join entry is let in, session kept', () => {
-    const flow = launch(ready);
+  it('a signed-in account entering through the join entry is let in, session kept', async () => {
+    const flow = await launch(ready);
 
     expect(run(joinEntry)).toBe('/auth/invitation');
 
@@ -373,8 +380,8 @@ describe('joinEntry and guestOrJoining — the invitation screens’ guards (A-2
     expect(TestBed.inject(SessionStore).signedIn()).toBe(true);
   });
 
-  it('once the join is left, the screens close again to the account', () => {
-    const flow = launch(ready);
+  it('once the join is left, the screens close again to the account', async () => {
+    const flow = await launch(ready);
     run(joinEntry);
 
     flow.leaveJoin();
@@ -382,8 +389,8 @@ describe('joinEntry and guestOrJoining — the invitation screens’ guards (A-2
     expect(run(guestOrJoining)).toBe('/parent-feed');
   });
 
-  it('a session with no ready space yet (step 2 to do) is still treated as a guest', () => {
-    launch({ ...ready, roles: { parent: 'setup' } });
+  it('a session with no ready space yet (step 2 to do) is still treated as a guest', async () => {
+    await launch({ ...ready, roles: { parent: 'setup' } } as Session);
 
     expect(run(guestOrJoining)).toBe(true);
   });

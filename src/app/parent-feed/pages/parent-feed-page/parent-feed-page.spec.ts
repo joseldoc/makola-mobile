@@ -8,7 +8,9 @@ import { provideI18n } from '@core/i18n';
 import { Session } from '@core/models/auth.model';
 import { LanguageStore } from '@core/store/language/language.store';
 import { ThemeStore } from '@core/store/theme/theme.store';
+import { provideMockAuth } from '@core/services/provide-mock-auth';
 import { SessionStore } from '@core/store/session/session.store';
+import { restoreSession, seedSession } from '@core/testing/session';
 import {
   AccountSheetComponent,
   AccountSheetEvent,
@@ -29,7 +31,9 @@ describe('ParentFeedPageComponent — class average next to the child’s grade'
 
   beforeEach(async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
     fixture = TestBed.createComponent(ParentFeedPageComponent);
     await fixture.whenStable();
   });
@@ -83,7 +87,9 @@ describe('ParentFeedPageComponent — class average in the subject card (RM-11, 
 
   beforeEach(async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
     fixture = TestBed.createComponent(ParentFeedPageComponent);
     await fixture.whenStable();
   });
@@ -146,7 +152,9 @@ describe('ParentFeedPageComponent — term card: a date, never a judgement of th
 
   beforeEach(async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
     fixture = TestBed.createComponent(ParentFeedPageComponent);
     await fixture.whenStable();
   });
@@ -179,8 +187,11 @@ describe('ParentFeedPageComponent — the bar keeps the feature, the account she
 
   async function open(stored: Session): Promise<void> {
     localStorage.clear();
-    localStorage.setItem('mk.session', JSON.stringify(stored));
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
+    seedSession(stored);
+    await restoreSession();
     navigateByUrl = vi.fn().mockResolvedValue(true);
     TestBed.inject(Router).navigateByUrl = navigateByUrl as unknown as Router['navigateByUrl'];
     fixture = TestBed.createComponent(ParentFeedPageComponent);
@@ -318,7 +329,9 @@ describe('ParentFeedPageComponent — the pass mark follows the scale of each gr
 
   beforeEach(async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
     fixture = TestBed.createComponent(ParentFeedPageComponent);
     await fixture.whenStable();
   });
@@ -389,7 +402,9 @@ describe('ParentFeedPageComponent — a child at university: semesters (RM-02)',
 
   beforeEach(async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
     fixture = TestBed.createComponent(ParentFeedPageComponent);
     patchState(unprotected(TestBed.inject(ParentFeedStore)), {
       period: { kind: 'semester', n: 2 },
@@ -431,7 +446,9 @@ describe('ParentFeedPageComponent — « Grades » opens the child’s page (US-
 
   beforeEach(async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
     fixture = TestBed.createComponent(ParentFeedPageComponent);
     await fixture.whenStable();
   });

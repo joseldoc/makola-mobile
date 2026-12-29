@@ -5,6 +5,7 @@
 export const HeaderNames = {
   acceptLanguage: 'Accept-Language',
   authorization: 'Authorization',
+  contentType: 'Content-Type',
   idempotencyKey: 'Idempotency-Key',
   retryAfter: 'Retry-After',
 } as const;

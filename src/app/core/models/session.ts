@@ -60,10 +60,71 @@ export function showing(session: Session, role: Role): Session | null {
 }
 
 /**
- * A session read from storage, which TypeScript cannot vouch for. The current
- * form is checked — every role known, every status known, the active role held;
- * the single-role form of earlier versions (`{ role, profileComplete }`) is
- * converted: one role, its step 2 done or not, shown. Anything else: `null`.
+ * What the device keeps of the open session beside its tokens (`SessionStore`,
+ * Web Storage `mk.session`): nothing a server would have to vouch for, no token.
+ * The account's roles are not here — they are the access token's (`roles`
+ * claim); `id` ties the record to the token's account (`sub`).
+ */
+export interface SessionRecord {
+  /** Account id — the tokens' `sub`. */
+  readonly id: string;
+  /** The contact the session was opened with — not in the token (Identity §7). */
+  readonly identifier: Identifier;
+  readonly name?: string;
+  /** The space shown, reopened at the next launch (when the account still holds it). */
+  readonly activeRole: Role;
+  /**
+   * Step 2 of each role, as last known on this device; a role held without an
+   * entry has its step 2 to do. Kept apart from the tokens on purpose: its real
+   * source is each step's service (decision of 17 December 2026) — #22 replaces
+   * where it comes from, not where the tokens are kept.
+   */
+  readonly steps: Partial<Record<Role, RoleStatus>>;
+}
+
+/**
+ * The session the app shows: the roles the token holds (`held`, its claims),
+ * each with its step 2 from the record. The space shown is the record's if the
+ * account still holds it, otherwise the one a sign-in would open (A-22). `null`
+ * when the token holds none of the app's spaces.
+ */
+export function sessionFrom(held: readonly Role[], record: SessionRecord): Session | null {
+  const roles = ROLES.filter((role) => held.includes(role));
+  if (!roles.length) return null;
+  const statuses = Object.fromEntries(roles.map((role) => [role, record.steps[role] ?? 'setup']));
+  const base = {
+    id: record.id,
+    identifier: record.identifier,
+    ...(record.name !== undefined ? { name: record.name } : {}),
+  };
+  // Every role in `statuses` is held, the first one shown: a Session (cast: computed keys).
+  const provisional = { ...base, activeRole: roles[0], roles: statuses } as Session;
+  return showing(provisional, spaceAtSignIn(provisional, record.activeRole)) ?? provisional;
+}
+
+/** The record of a session, read from storage; anything but the current form is `null`. */
+export function parseRecord(value: unknown): SessionRecord | null {
+  if (!isRecord(value)) return null;
+  const { id, identifier, name, activeRole, steps } = value;
+  if (typeof id !== 'string' || !isIdentifier(identifier) || !isRole(activeRole)) return null;
+  if (!isRecord(steps)) return null;
+  const known = Object.entries(steps).every(([role, status]) => isRole(role) && isStatus(status));
+  if (!known) return null;
+  return {
+    id,
+    identifier: { channel: identifier.channel, value: identifier.value },
+    ...(typeof name === 'string' ? { name } : {}),
+    activeRole,
+    steps: { ...steps } as SessionRecord['steps'],
+  };
+}
+
+/**
+ * An account as the mock server keeps it, read from storage, which TypeScript
+ * cannot vouch for (`MockAuthApi`). The current form is checked — every role
+ * known, every status known, the active role held; the single-role form of
+ * earlier versions (`{ role, profileComplete }`) is converted: one role, its
+ * step 2 done or not, shown. Anything else: `null`.
  */
 export function parseSession(value: unknown): Session | null {
   if (!isRecord(value)) return null;

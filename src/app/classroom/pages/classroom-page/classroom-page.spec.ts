@@ -5,7 +5,9 @@ import { Router, provideRouter } from '@angular/router';
 import { provideI18n } from '@core/i18n';
 import { Session } from '@core/models/auth.model';
 import { LanguageStore } from '@core/store/language/language.store';
+import { provideMockAuth } from '@core/services/provide-mock-auth';
 import { SessionStore } from '@core/store/session/session.store';
+import { restoreSession, seedSession, storedRecord } from '@core/testing/session';
 import { ThemeStore } from '@core/store/theme/theme.store';
 import {
   AccountSheetComponent,
@@ -27,7 +29,9 @@ describe('ClassroomPageComponent — assignment rows', () => {
 
   beforeEach(async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
     fixture = TestBed.createComponent(ClassroomPageComponent);
     await fixture.whenStable();
   });
@@ -60,7 +64,9 @@ describe('ClassroomPageComponent — report card notice (US-P09)', () => {
 
   beforeEach(async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
     fixture = TestBed.createComponent(ClassroomPageComponent);
     TestBed.inject(ClassroomStore).setView(2);
     await fixture.whenStable();
@@ -94,8 +100,11 @@ describe('ClassroomPageComponent — the bar keeps the feature, the account shee
   async function open(stored: Session): Promise<void> {
     TestBed.resetTestingModule();
     localStorage.clear();
-    localStorage.setItem('mk.session', JSON.stringify(stored));
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
+    seedSession(stored);
+    await restoreSession();
     navigateByUrl = vi.fn().mockResolvedValue(true);
     TestBed.inject(Router).navigateByUrl = navigateByUrl as unknown as Router['navigateByUrl'];
     fixture = TestBed.createComponent(ClassroomPageComponent);
@@ -189,7 +198,7 @@ describe('ClassroomPageComponent — the bar keeps the feature, the account shee
     await fixture.whenStable();
 
     expect(session().activeRole()).toBe('parent');
-    expect(JSON.parse(localStorage.getItem('mk.session')!).activeRole).toBe('parent');
+    expect(storedRecord()?.activeRole).toBe('parent');
     expect(navigateByUrl).toHaveBeenCalledWith('/parent-feed', { replaceUrl: true });
     expect(sheet()).toBeNull();
   });
@@ -294,7 +303,9 @@ describe('ClassroomPageComponent — a university class has semesters (RM-02, A-
 
   beforeEach(async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
     TestBed.inject(Router).navigate = vi.fn().mockResolvedValue(true);
     fixture = TestBed.createComponent(ClassroomPageComponent);
     await fixture.whenStable();
@@ -403,7 +414,9 @@ describe('ClassroomPageComponent — a student row opens the student’s page (U
 
   beforeEach(async () => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideI18n(), provideMockAuth()],
+    });
     fixture = TestBed.createComponent(ClassroomPageComponent);
     await fixture.whenStable();
   });

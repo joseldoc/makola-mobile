@@ -43,9 +43,17 @@ const WAIT_TEXTS: Readonly<Record<string, WaitTexts>> = {
   },
 };
 
-/** Codes with a text of their own, outside the waits. */
+/**
+ * Codes with a text of their own, outside the waits — those every route may
+ * give: a lost delivery, and the end of a session (a refused renewal, or a
+ * `SESSION_EXPIRED` answer to a request).
+ */
 const CODE_TEXTS: Readonly<Record<string, string>> = {
   MESSAGE_DELIVERY_FAILED: 'refusal.deliveryFailed',
+  SESSION_EXPIRED: 'refusal.sessionExpired',
+  ACCOUNT_SUSPENDED: 'refusal.accountSuspended',
+  ACCOUNT_CLOSED: 'refusal.accountClosed',
+  ACCOUNT_CLOSURE_PENDING: 'refusal.accountClosurePending',
 };
 
 /**
@@ -54,21 +62,31 @@ const CODE_TEXTS: Readonly<Record<string, string>> = {
  * app's own text otherwise — no answer, an unreadable one, a refusal without
  * `detail` — which also always says what to do. A route's own codes get their
  * texts with its adapter; here, only the refusals every route shares.
+ *
+ * `fallback`: the key for a refusal with no text of its own — `refusal.unknown`
+ * (« try again ») by default; a context where trying again is not the way out
+ * gives its own (the end of a session: sign in again).
  */
 export function refusalMessage(
   refusal: ShownRefusal,
   translate: Translate,
   language: Language,
+  fallback = 'refusal.unknown',
 ): RefusalMessage {
   if (refusal.kind === 'problem' && refusal.detail) {
     return { tone: refusal.severity, field: refusal.field, text: refusal.detail };
   }
   const tone: RefusalTone = refusal.kind === 'problem' ? refusal.severity : 'error';
   const field = refusal.kind === 'problem' ? refusal.field : null;
-  return { tone, field, text: ownText(refusal, translate, language) };
+  return { tone, field, text: ownText(refusal, translate, language, fallback) };
 }
 
-function ownText(refusal: ShownRefusal, translate: Translate, language: Language): string {
+function ownText(
+  refusal: ShownRefusal,
+  translate: Translate,
+  language: Language,
+  fallback: string,
+): string {
   if (refusal.kind === 'network') return translate('refusal.network');
   const code = refusal.kind === 'problem' ? refusal.code : null;
   if (refusal.status === 429) {
@@ -79,5 +97,5 @@ function ownText(refusal: ShownRefusal, translate: Translate, language: Language
       : translate(texts.later);
   }
   const key = code ? CODE_TEXTS[code] : undefined;
-  return translate(key ?? 'refusal.unknown');
+  return translate(key ?? fallback);
 }

@@ -50,7 +50,11 @@
       "later": "Too many attempts from this network. Try again in a few minutes."
     },
     "deliveryFailed": "The message could not be sent. Try again in a moment: a new code will be sent.",
-    "unknown": "This action did not go through. Try again in a moment."
+    "unknown": "This action did not go through. Try again in a moment.",
+    "sessionExpired": "Your session has ended. Sign in again with a new code.",
+    "accountSuspended": "This account is suspended. Contact @makola support.",
+    "accountClosed": "This account is closed: it can no longer be used.",
+    "accountClosurePending": "This account is being closed: it can no longer be used until the closure takes effect. Contact @makola support to cancel it."
   },
   "keypad": {
     "absent": "Absent",

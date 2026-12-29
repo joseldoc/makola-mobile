@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 
 import { AuthApi, AuthError } from './auth-api';
+import { issueMockTokens, newMockSessionId } from './mock-tokens';
 import {
   CodeRequest,
   Identifier,
@@ -11,10 +12,11 @@ import {
   ParentAlerts,
   ParentalConsent,
   Session,
+  SessionOpening,
   TeacherProfile,
 } from '@core/models/auth.model';
 import { CountryCode, countryOfNumber } from '@core/models/country';
-import { parseSession, showing, withRole } from '@core/models/session';
+import { heldRoles, parseSession, showing, withRole } from '@core/models/session';
 
 /** Code accepted by the mock server — any other entry is refused. */
 export const DEMO_CODE = '123456';
@@ -75,7 +77,10 @@ type GivenConsents = Record<string, Record<string, ParentalConsent[]>>;
 /**
  * Mock authentication server — this repository has no backend yet.
  * Created accounts are kept in `localStorage` so that signing in finds a
- * previous sign-up. OTP code: {@link DEMO_CODE}.
+ * previous sign-up. OTP code: {@link DEMO_CODE}. A session opens with tokens in
+ * Identity's form, unsecured and never sendable (`mock-tokens.ts`): the app reads
+ * the account and its roles in their claims, as it will with Identity. Provided
+ * with `MockSessionGrants`, which renews them (`provideMockAuth()`).
  *
  * Parent invitations:
  * - 482913 — teacher in the Republic of the Congo (ILUNGA Marie, Lycée Chaminade).
@@ -114,12 +119,12 @@ export class MockAuthApi extends AuthApi {
     code: string,
     intent: Intent,
     acceptance?: InvitationAcceptance,
-  ): Promise<Session> {
+  ): Promise<SessionOpening> {
     await this.network();
     if (code !== DEMO_CODE) throw new AuthError('wrong-code');
 
     const existing = this.accounts()[this.key(identifier)];
-    if (intent === 'sign-in' && existing) return existing;
+    if (intent === 'sign-in' && existing) return this.opening(existing);
     if (intent !== 'invitation') {
       // Sign-up: a teacher account, profile to fill (ID-01). An existing account
       // that is not a teacher's keeps its id, its roles and its name, and receives
@@ -133,7 +138,7 @@ export class MockAuthApi extends AuthApi {
         roles: { teacher: 'setup' },
       };
       const teacher = withRole(account, 'teacher', 'setup');
-      return this.update(showing(teacher, 'teacher') ?? teacher);
+      return this.opening(this.update(showing(teacher, 'teacher') ?? teacher));
     }
 
     // RI-20: every consent asked must be given — otherwise refused before anything is written.
@@ -164,18 +169,14 @@ export class MockAuthApi extends AuthApi {
     // Only what was asked is recorded: a document given beyond it has no effect.
     if (invitation && required.length)
       this.recordConsents(opened.id, invitation.studentId, required);
-    return opened;
+    return this.opening(opened);
   }
 
-  async completeProfile(session: Session, profile: TeacherProfile): Promise<Session> {
+  async completeProfile(session: Session, profile: TeacherProfile): Promise<string> {
     await this.network();
-    return this.update(
-      withRole(
-        { ...session, name: `${profile.lastName.toUpperCase()} ${profile.firstName}` },
-        'teacher',
-        'ready',
-      ),
-    );
+    const name = `${profile.lastName.toUpperCase()} ${profile.firstName}`;
+    this.update(withRole({ ...session, name }, 'teacher', 'ready'));
+    return name;
   }
 
   async checkInvitation(code: string): Promise<Invitation> {
@@ -194,9 +195,9 @@ export class MockAuthApi extends AuthApi {
     return this.required(contact, this.invitation(invitation.code));
   }
 
-  async saveAlerts(session: Session, _alerts: ParentAlerts): Promise<Session> {
+  async saveAlerts(session: Session, _alerts: ParentAlerts): Promise<void> {
     await this.network();
-    return this.update(withRole(session, 'parent', 'ready'));
+    this.update(withRole(session, 'parent', 'ready'));
   }
 
   private invitation(code: string): MockInvitation {
@@ -220,6 +221,19 @@ export class MockAuthApi extends AuthApi {
     const account = this.accounts()[this.key(contact)];
     const given = account ? (this.consents()[account.id]?.[invitation.studentId] ?? []) : [];
     return PARENTAL_CONSENTS.filter((consent) => asked.has(consent) && !given.includes(consent));
+  }
+
+  /**
+   * A new session of `account`: its tokens (a new `sid`, the account's roles in
+   * the claims), its name, and the roles whose step 2 is done.
+   */
+  private opening(account: Session): SessionOpening {
+    const roles = heldRoles(account);
+    return {
+      tokens: issueMockTokens({ account: account.id, session: newMockSessionId(), roles }),
+      ...(account.name !== undefined ? { name: account.name } : {}),
+      ready: roles.filter((role) => account.roles[role] === 'ready'),
+    };
   }
 
   private async network(): Promise<void> {

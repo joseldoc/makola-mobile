@@ -1,4 +1,5 @@
 import { CountryCode } from './country';
+import type { TokenPair } from './session-tokens';
 
 /**
  * The two spaces the app serves (functional spec §8); an account holds one or
@@ -103,6 +104,24 @@ export interface ParentAlerts {
 }
 
 /**
+ * What opening a session gives — a sign-in, a sign-up, an accepted invitation.
+ * The account (`sub`) and its roles (`roles`) are in the access token's claims,
+ * read by `SessionStore` (`readAccessClaims`), never repeated here.
+ */
+export interface SessionOpening {
+  /** Tokens of the new session, kept in the secure storage (`SessionTokens`). */
+  readonly tokens: TokenPair;
+  /** The account's name, when it has one — not in the token (Identity §7: no name, number nor email). */
+  readonly name?: string;
+  /**
+   * The roles whose step 2 is done. Its real source is the service that keeps
+   * each step's data — the teacher profile in Identity, the parent's alerts in
+   * Notification (decision of 17 December 2026, issue #22); today the mock's.
+   */
+  readonly ready: readonly Role[];
+}
+
+/**
  * The signed-in account and the space it shows. One member per active role, so
  * that the active role is always one the account holds — hence at least one:
  *
@@ -111,6 +130,9 @@ export interface ParentAlerts {
  *
  * A record keyed by role holds each role once, with its own step 2. A new space
  * is a new member of `Role`: this type follows. Helpers: `core/models/session.ts`.
+ *
+ * Built by `SessionStore` (`sessionFrom`): the roles from the access token's
+ * claims, each role's step 2 and the space shown from the device's record.
  */
 export type Session = { [A in Role]: SessionShowing<A> }[Role];
 

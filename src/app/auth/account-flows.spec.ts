@@ -5,8 +5,9 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { provideI18n } from '@core/i18n';
 import { Session } from '@core/models/auth.model';
 import { AuthApi } from '@core/services/auth-api';
-import { MockAuthApi } from '@core/services/mock-auth-api';
-import { SessionStore } from '@core/store/session/session.store';
+import { provideMockAuth } from '@core/services/provide-mock-auth';
+import { SessionStore, provideSession } from '@core/store/session/session.store';
+import { restoreSession, seedSession } from '@core/testing/session';
 
 import { routes } from '../app.routes';
 
@@ -34,7 +35,7 @@ function seed(accounts: Session[], session?: Session): void {
     'mk.mock.accounts',
     JSON.stringify(Object.fromEntries(accounts.map((a) => [`phone:${a.identifier.value}`, a]))),
   );
-  if (session) localStorage.setItem('mk.session', JSON.stringify(session));
+  if (session) seedSession(session);
 }
 
 async function start(url: string): Promise<void> {
@@ -42,9 +43,11 @@ async function start(url: string): Promise<void> {
     providers: [
       provideRouter(routes, withComponentInputBinding()),
       provideI18n(),
-      { provide: AuthApi, useClass: MockAuthApi },
+      provideSession(),
+      provideMockAuth(),
     ],
   });
+  await restoreSession();
   harness = await RouterTestingHarness.create();
   await go(url);
 }

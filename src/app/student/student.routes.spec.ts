@@ -4,7 +4,9 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { provideI18n } from '@core/i18n';
 import { Session } from '@core/models/auth.model';
-import { SessionStore } from '@core/store/session/session.store';
+import { provideMockAuth } from '@core/services/provide-mock-auth';
+import { SessionStore, provideSession } from '@core/store/session/session.store';
+import { restoreSession, seedSession } from '@core/testing/session';
 
 import { routes } from '../app.routes';
 import { StudentPageComponent } from './pages/student-page/student-page';
@@ -18,14 +20,17 @@ const clean = (text: string | null | undefined) => (text ?? '').replace(/ /g, '
 async function launch(session: Session): Promise<RouterTestingHarness> {
   localStorage.clear();
   localStorage.setItem('mk.onboarding-seen', 'true');
-  localStorage.setItem('mk.session', JSON.stringify(session));
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes, withComponentInputBinding()),
       provideI18n(),
+      provideSession(),
+      provideMockAuth(),
       { provide: StudentRecordApi, useClass: MockStudentRecordApi },
     ],
   });
+  seedSession(session);
+  await restoreSession();
   return RouterTestingHarness.create();
 }
 
