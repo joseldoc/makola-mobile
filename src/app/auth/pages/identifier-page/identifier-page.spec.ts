@@ -4,7 +4,8 @@ import { Router, provideRouter } from '@angular/router';
 
 import { provideI18n } from '@core/i18n';
 import { AuthApi } from '@core/services/auth-api';
-import { MockAuthApi } from '@core/services/mock-auth-api';
+import { provideMockAuth } from '@core/services/provide-mock-auth';
+import { restoreSession, seedSession } from '@core/testing/session';
 
 import { CountrySheetComponent } from '../../components';
 import { CountrySheetActions } from '../../enums/country-sheet-actions.enum';
@@ -21,12 +22,7 @@ describe('IdentifierPageComponent — calling-code sheet', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        provideI18n(),
-        AuthFlowStore,
-        { provide: AuthApi, useClass: MockAuthApi },
-      ],
+      providers: [provideRouter([]), provideI18n(), AuthFlowStore, provideMockAuth()],
     });
     fixture = TestBed.createComponent(IdentifierPageComponent);
     fixture.componentRef.setInput('intent', 'sign-in');
@@ -88,12 +84,7 @@ describe('IdentifierPageComponent — invitation number, then consents or code (
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        provideI18n(),
-        AuthFlowStore,
-        { provide: AuthApi, useClass: MockAuthApi },
-      ],
+      providers: [provideRouter([]), provideI18n(), AuthFlowStore, provideMockAuth()],
     });
     navigateByUrl = vi.fn().mockResolvedValue(true);
     TestBed.inject(Router).navigateByUrl = navigateByUrl as unknown as Router['navigateByUrl'];
@@ -137,18 +128,11 @@ describe('IdentifierPageComponent — invitation number, then consents or code (
 describe('IdentifierPageComponent — joining while signed in: the account’s contact entered (A-23)', () => {
   async function open(identifier: { channel: 'phone' | 'email'; value: string }) {
     localStorage.clear();
-    localStorage.setItem(
-      'mk.session',
-      JSON.stringify({ id: 'a1', identifier, activeRole: 'parent', roles: { parent: 'ready' } }),
-    );
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        provideI18n(),
-        AuthFlowStore,
-        { provide: AuthApi, useClass: MockAuthApi },
-      ],
+      providers: [provideRouter([]), provideI18n(), AuthFlowStore, provideMockAuth()],
     });
+    seedSession({ id: 'a1', identifier, activeRole: 'parent', roles: { parent: 'ready' } });
+    await restoreSession();
     TestBed.inject(AuthFlowStore).join();
     const fixture = TestBed.createComponent(IdentifierPageComponent);
     fixture.componentRef.setInput('intent', 'invitation');

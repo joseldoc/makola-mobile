@@ -50,7 +50,11 @@
       "later": "Trop d'essais depuis ce réseau. Réessayez dans quelques minutes."
     },
     "deliveryFailed": "Le message n'a pas pu partir. Réessayez dans un instant : un nouveau code partira.",
-    "unknown": "Cette action n'a pas abouti. Réessayez dans un instant."
+    "unknown": "Cette action n'a pas abouti. Réessayez dans un instant.",
+    "sessionExpired": "Votre session a pris fin. Reconnectez-vous avec un nouveau code.",
+    "accountSuspended": "Ce compte est suspendu. Contactez le support @makola.",
+    "accountClosed": "Ce compte est clos : il ne sert plus.",
+    "accountClosurePending": "La clôture de ce compte est en cours : il ne sert plus jusqu'à son échéance. Contactez le support @makola pour l'annuler."
   },
   "keypad": {
     "absent": "Absent",

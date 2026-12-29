@@ -1,6 +1,12 @@
-import { HttpContext, HttpContextToken, HttpInterceptorFn } from '@angular/common/http';
+import {
+  HttpContext,
+  HttpContextToken,
+  HttpErrorResponse,
+  HttpInterceptorFn,
+  HttpRequest,
+} from '@angular/common/http';
 import { inject } from '@angular/core';
-import { defer, switchMap } from 'rxjs';
+import { catchError, defer, switchMap, throwError } from 'rxjs';
 
 import { HeaderNames } from '@core/models/header-names';
 import { AccessTokenSource } from '@core/services/access-token-source';
@@ -29,7 +35,15 @@ export function withoutAccessToken(context = new HttpContext()): HttpContext {
 /**
  * `Authorization: Bearer <token>` on calls to a token-bearing service, when
  * `AccessTokenSource` has a token. No token, no header — never an empty one.
- * A header set by the caller (a service client's credentials) is kept.
+ * A header set by the caller (a service client's credentials, the logout's own
+ * token) is kept, and such a request is never renewed for.
+ *
+ * Refused with 401, the request is sent again once, with the token
+ * `AccessTokenSource.replacing` gives — one renewal shared by every request
+ * refused with the same token. A 401 to the request sent again goes to the
+ * caller as it is: never a second renewal, never a loop. Sending it again is
+ * safe: a 401 means the service refused the request before doing anything, and
+ * the clone keeps its headers — `Idempotency-Key` included.
  */
 export const accessTokenInterceptor: HttpInterceptorFn = (req, next) => {
   const service = serviceOf(req.url, inject(API_ENDPOINTS));
@@ -43,10 +57,26 @@ export const accessTokenInterceptor: HttpInterceptorFn = (req, next) => {
   }
   const source = inject(AccessTokenSource);
   return defer(() => source.accessToken()).pipe(
-    switchMap((token) =>
-      next(
-        token ? req.clone({ setHeaders: { [HeaderNames.authorization]: `Bearer ${token}` } }) : req,
-      ),
-    ),
+    switchMap((token) => {
+      if (!token) return next(req);
+      return next(bearing(req, token)).pipe(
+        catchError((failure: unknown) => {
+          if (!(failure instanceof HttpErrorResponse) || failure.status !== 401) {
+            return throwError(() => failure);
+          }
+          return defer(() => source.replacing(token)).pipe(
+            switchMap((renewed) =>
+              renewed && renewed !== token
+                ? next(bearing(req, renewed))
+                : throwError(() => failure),
+            ),
+          );
+        }),
+      );
+    }),
   );
 };
+
+function bearing<T>(req: HttpRequest<T>, token: string): HttpRequest<T> {
+  return req.clone({ setHeaders: { [HeaderNames.authorization]: `Bearer ${token}` } });
+}

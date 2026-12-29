@@ -93,4 +93,38 @@ describe('refusalMessage — what the screen shows (§7.6)', () => {
     ).toBe('refusal.unknown');
     expect(refusalMessage(problem({ code: null }), translate, 'en').text).toBe('refusal.unknown');
   });
+  it('the end of a session, without detail: the app’s own text, which says what to do (issue #21)', () => {
+    const texts: [string, number, string][] = [
+      ['SESSION_EXPIRED', 400, 'refusal.sessionExpired'],
+      ['ACCOUNT_SUSPENDED', 403, 'refusal.accountSuspended'],
+      ['ACCOUNT_CLOSED', 409, 'refusal.accountClosed'],
+      ['ACCOUNT_CLOSURE_PENDING', 409, 'refusal.accountClosurePending'],
+    ];
+    for (const [code, status, key] of texts) {
+      expect(refusalMessage(problem({ status, code }), translate, 'en').text).toBe(key);
+    }
+  });
+
+  it('a context where trying again is not the way out gives its own text for the rest', () => {
+    const fallback = 'refusal.sessionExpired';
+
+    expect(
+      refusalMessage(
+        { kind: 'oauth', status: 401, error: 'invalid_client' },
+        translate,
+        'en',
+        fallback,
+      ).text,
+    ).toBe(fallback);
+    expect(refusalMessage(problem({ code: null }), translate, 'en', fallback).text).toBe(fallback);
+    // The server's detail and the codes with a text still come first.
+    expect(
+      refusalMessage(problem({ detail: 'Ce compte est suspendu.' }), translate, 'fr', fallback)
+        .text,
+    ).toBe('Ce compte est suspendu.');
+    expect(
+      refusalMessage(problem({ status: 403, code: 'ACCOUNT_SUSPENDED' }), translate, 'en', fallback)
+        .text,
+    ).toBe('refusal.accountSuspended');
+  });
 });

@@ -7,6 +7,7 @@ import {
   ParentAlerts,
   ParentalConsent,
   Session,
+  SessionOpening,
   TeacherProfile,
 } from '@core/models/auth.model';
 
@@ -38,19 +39,24 @@ export abstract class AuthApi {
   abstract requestCode(identifier: Identifier, intent: Intent): Promise<CodeRequest>;
 
   /**
-   * Checks the code and opens a session. `acceptance` links the parent to the
-   * child, with the parental consents given: one asked but missing is refused
-   * with `parental-consent-required`, and nothing is written (RI-20).
+   * Checks the code and opens a session: its tokens — the account and its roles
+   * are their claims' — its name, and the roles whose step 2 is done.
+   * `acceptance` links the parent to the child, with the parental consents
+   * given: one asked but missing is refused with `parental-consent-required`,
+   * and nothing is written (RI-20).
    */
   abstract verifyCode(
     identifier: Identifier,
     code: string,
     intent: Intent,
     acceptance?: InvitationAcceptance,
-  ): Promise<Session>;
+  ): Promise<SessionOpening>;
 
-  /** Teacher profile: the account is only active after it. */
-  abstract completeProfile(session: Session, profile: TeacherProfile): Promise<Session>;
+  /**
+   * Teacher profile: the account is only active after it. Resolves the
+   * account's name as the server writes it (« NKOUKA Joseph »).
+   */
+  abstract completeProfile(session: Session, profile: TeacherProfile): Promise<string>;
 
   /** Shows the linked child BEFORE confirmation (US-PA01). */
   abstract checkInvitation(code: string): Promise<Invitation>;
@@ -67,6 +73,6 @@ export abstract class AuthApi {
     invitation: Invitation,
   ): Promise<ParentalConsent[]>;
 
-  /** Alert settings offered before the first access to the feed (RM-16). */
-  abstract saveAlerts(session: Session, alerts: ParentAlerts): Promise<Session>;
+  /** Alert settings offered before the first access to the feed (RM-16): the parent's step 2. */
+  abstract saveAlerts(session: Session, alerts: ParentAlerts): Promise<void>;
 }

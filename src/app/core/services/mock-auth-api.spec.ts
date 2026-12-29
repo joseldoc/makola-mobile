@@ -1,7 +1,17 @@
-import { Identifier, Invitation, Session } from '@core/models/auth.model';
+import { isSigned, readAccessClaims, spacesOf } from '@core/models/access-token';
+import {
+  Identifier,
+  Intent,
+  Invitation,
+  InvitationAcceptance,
+  Session,
+  SessionOpening,
+} from '@core/models/auth.model';
+import { sessionFrom } from '@core/models/session';
 
 import { AuthError } from './auth-api';
 import { DEMO_CODE, MockAuthApi } from './mock-auth-api';
+import { MOCK_ISSUER } from './mock-tokens';
 
 const ACCOUNTS_KEY = 'mk.mock.accounts';
 const number: Identifier = { channel: 'phone', value: '+242066123456' };
@@ -25,6 +35,22 @@ const stored = () =>
       localStorage.getItem(k),
     ]),
   );
+
+/**
+ * What the app shows of an opening: the account and its roles read in the
+ * token's claims, each role's step 2 as given — the first role shown.
+ */
+function shown(opening: SessionOpening, identifier: Identifier = number): Session {
+  const claims = readAccessClaims(opening.tokens.accessToken)!;
+  const roles = spacesOf(claims);
+  return sessionFrom(roles, {
+    id: claims.account,
+    identifier,
+    ...(opening.name !== undefined ? { name: opening.name } : {}),
+    activeRole: roles[0],
+    steps: Object.fromEntries(opening.ready.map((role) => [role, 'ready'])),
+  })!;
+}
 
 /** Runs a call through the mock network delay (fake timers). */
 async function call<T>(promise: Promise<T>): Promise<T> {
@@ -54,9 +80,25 @@ describe('MockAuthApi — several roles on one account (ID-02)', () => {
     localStorage.clear();
   });
 
+  const alerts = {
+    newGrade: true,
+    gradeBelowPass: false,
+    testAnnounced: true,
+    reportCardAvailable: true,
+    weeklySummary: false,
+  };
+
+  /** Opens a session: the account as the app reads it — the token's account and roles, the steps given. */
+  async function open(intent: Intent, acceptance?: InvitationAcceptance): Promise<Session> {
+    return shown(await call(api.verifyCode(number, DEMO_CODE, intent, acceptance)));
+  }
+
+  /** The account as the mock server keeps it, read back by a sign-in. */
+  const signIn = () => open('sign-in');
+
   async function teacherAccount(): Promise<Session> {
-    const signedUp = await call(api.verifyCode(number, DEMO_CODE, 'sign-up'));
-    return call(
+    const signedUp = await open('sign-up');
+    const name = await call(
       api.completeProfile(signedUp, {
         lastName: 'Nkouka',
         firstName: 'Joseph',
@@ -66,102 +108,85 @@ describe('MockAuthApi — several roles on one account (ID-02)', () => {
         country: 'CG',
       }),
     );
+    expect(name).toBe('NKOUKA Joseph');
+    return signIn();
   }
 
-  it('an existing teacher who accepts an invitation keeps the teacher role and profile, receives the parent role, and lands on its alerts', async () => {
+  it('opens a session with tokens in Identity’s form, which can never be sent', async () => {
+    const opening = await call(api.verifyCode(number, DEMO_CODE, 'sign-up'));
+
+    expect(opening.tokens.issuer).toBe(MOCK_ISSUER);
+    expect(isSigned(opening.tokens.accessToken)).toBe(false);
+    expect(readAccessClaims(opening.tokens.accessToken)).toEqual({
+      account: accounts()[`phone:${number.value}`].id,
+      session: expect.any(String),
+      roles: ['TEACHER'],
+    });
+    expect(opening.tokens.expiresIn).toBe(900);
+  });
+
+  it('each opening is a new session', async () => {
+    await teacherAccount();
+
+    const first = await call(api.verifyCode(number, DEMO_CODE, 'sign-in'));
+    const second = await call(api.verifyCode(number, DEMO_CODE, 'sign-in'));
+
+    expect(readAccessClaims(first.tokens.accessToken)?.session).not.toBe(
+      readAccessClaims(second.tokens.accessToken)?.session,
+    );
+  });
+
+  it('an existing teacher who accepts an invitation keeps the teacher role and profile, receives the parent role, its alerts to set', async () => {
     const teacher = await teacherAccount();
     expect(teacher.roles).toEqual({ teacher: 'ready' });
 
-    const opened = await call(
-      api.verifyCode(number, DEMO_CODE, 'invitation', { invitation, consents: [] }),
-    );
+    const opened = await open('invitation', { invitation, consents: [] });
 
     expect(opened.id).toBe(teacher.id);
     expect(opened.name).toBe('NKOUKA Joseph');
     expect(opened.roles).toEqual({ teacher: 'ready', parent: 'setup' });
-    expect(opened.activeRole).toBe('parent');
-    expect(accounts()[`phone:${number.value}`]).toEqual(opened);
+    expect(accounts()[`phone:${number.value}`].roles).toEqual(opened.roles);
   });
 
   it('the parent alerts then make both spaces ready', async () => {
     await teacherAccount();
-    const opened = await call(
-      api.verifyCode(number, DEMO_CODE, 'invitation', { invitation, consents: [] }),
-    );
+    const opened = await open('invitation', { invitation, consents: [] });
 
-    const ready = await call(
-      api.saveAlerts(opened, {
-        newGrade: true,
-        gradeBelowPass: false,
-        testAnnounced: true,
-        reportCardAvailable: true,
-        weeklySummary: false,
-      }),
-    );
+    await call(api.saveAlerts(opened, alerts));
 
-    expect(ready.roles).toEqual({ teacher: 'ready', parent: 'ready' });
     // Signing in again finds both roles.
-    expect((await call(api.verifyCode(number, DEMO_CODE, 'sign-in'))).roles).toEqual({
-      teacher: 'ready',
-      parent: 'ready',
-    });
+    expect((await signIn()).roles).toEqual({ teacher: 'ready', parent: 'ready' });
   });
 
   it('a contact without an account gets a parent account, alerts to set', async () => {
-    const opened = await call(
-      api.verifyCode(number, DEMO_CODE, 'invitation', { invitation, consents: [] }),
-    );
+    const opened = await open('invitation', { invitation, consents: [] });
 
     expect(opened.roles).toEqual({ parent: 'setup' });
-    expect(opened.activeRole).toBe('parent');
   });
 
   it('a parent joining a new invitation sets their alerts for this child again', async () => {
-    const first = await call(
-      api.verifyCode(number, DEMO_CODE, 'invitation', { invitation, consents: [] }),
-    );
-    await call(
-      api.saveAlerts(first, {
-        newGrade: true,
-        gradeBelowPass: false,
-        testAnnounced: true,
-        reportCardAvailable: true,
-        weeklySummary: false,
-      }),
-    );
+    const first = await open('invitation', { invitation, consents: [] });
+    await call(api.saveAlerts(first, alerts));
 
-    const again = await call(
-      api.verifyCode(number, DEMO_CODE, 'invitation', { invitation, consents: [] }),
-    );
+    const again = await open('invitation', { invitation, consents: [] });
 
     expect(again.id).toBe(first.id);
     expect(again.roles).toEqual({ parent: 'setup' });
   });
 
   it('A-21: a parent who signs up as a teacher keeps the account and receives the teacher role, profile to fill', async () => {
-    const parent = await call(
-      api.verifyCode(number, DEMO_CODE, 'invitation', { invitation, consents: [] }),
-    );
-    const ready = await call(
-      api.saveAlerts(parent, {
-        newGrade: true,
-        gradeBelowPass: false,
-        testAnnounced: true,
-        reportCardAvailable: true,
-        weeklySummary: false,
-      }),
-    );
+    const parent = await open('invitation', { invitation, consents: [] });
+    await call(api.saveAlerts(parent, alerts));
 
     await expect(call(api.requestCode(number, 'sign-up'))).resolves.toEqual({ resendIn: 45 });
-    const signedUp = await call(api.verifyCode(number, DEMO_CODE, 'sign-up'));
+    const signedUp = await open('sign-up');
 
-    expect(signedUp.id).toBe(ready.id);
-    expect(signedUp.roles).toEqual({ parent: 'ready', teacher: 'setup' });
-    expect(signedUp.activeRole).toBe('teacher');
-    expect(accounts()[`phone:${number.value}`]).toEqual(signedUp);
+    expect(signedUp.id).toBe(parent.id);
+    expect(signedUp.roles).toEqual({ teacher: 'setup', parent: 'ready' });
+    expect(accounts()[`phone:${number.value}`].roles).toEqual(signedUp.roles);
 
     // The profile then makes both spaces ready.
-    const active = await call(
+    const name = await call(
       api.completeProfile(signedUp, {
         lastName: 'Mbemba',
         firstName: 'Aline',
@@ -171,7 +196,9 @@ describe('MockAuthApi — several roles on one account (ID-02)', () => {
         country: 'CG',
       }),
     );
-    expect(active.roles).toEqual({ parent: 'ready', teacher: 'ready' });
+    expect(name).toBe('MBEMBA Aline');
+    const active = await signIn();
+    expect(active.roles).toEqual({ teacher: 'ready', parent: 'ready' });
     expect(active.name).toBe('MBEMBA Aline');
   });
 
@@ -192,12 +219,10 @@ describe('MockAuthApi — several roles on one account (ID-02)', () => {
     const teacher = await teacherAccount();
     const kenya = await call(api.checkInvitation('730615'));
 
-    const opened = await call(
-      api.verifyCode(number, DEMO_CODE, 'invitation', {
-        invitation: kenya,
-        consents: ['CHILD_DATA', 'CROSS_BORDER_TRANSFER'],
-      }),
-    );
+    const opened = await open('invitation', {
+      invitation: kenya,
+      consents: ['CHILD_DATA', 'CROSS_BORDER_TRANSFER'],
+    });
 
     expect(opened.id).toBe(teacher.id);
     expect(opened.roles).toEqual({ teacher: 'ready', parent: 'setup' });
@@ -217,7 +242,7 @@ describe('MockAuthApi — several roles on one account (ID-02)', () => {
       }),
     );
 
-    const signedIn = await call(api.verifyCode(number, DEMO_CODE, 'sign-in'));
+    const signedIn = await signIn();
     expect(signedIn).toEqual({
       id: 'a1',
       identifier: number,
@@ -226,11 +251,9 @@ describe('MockAuthApi — several roles on one account (ID-02)', () => {
       roles: { teacher: 'ready' },
     });
 
-    const opened = await call(
-      api.verifyCode(number, DEMO_CODE, 'invitation', { invitation, consents: [] }),
-    );
+    const opened = await open('invitation', { invitation, consents: [] });
     expect(opened.roles).toEqual({ teacher: 'ready', parent: 'setup' });
-    expect(accounts()[`phone:${number.value}`]).toEqual(opened);
+    expect(accounts()[`phone:${number.value}`].roles).toEqual(opened.roles);
   });
 });
 
@@ -330,11 +353,11 @@ describe('MockAuthApi — Kenyan parental consents (RI-20)', () => {
         consents: ['CROSS_BORDER_TRANSFER', 'CHILD_DATA'],
       }),
     );
-    expect(opened.roles).toEqual({ parent: 'setup' });
+    expect(shown(opened, kenyan).roles).toEqual({ parent: 'setup' });
 
     const other = await call(
       api.verifyCode(congolese, DEMO_CODE, 'invitation', { invitation: congo, consents: [] }),
     );
-    expect(other.roles).toEqual({ parent: 'setup' });
+    expect(shown(other, congolese).roles).toEqual({ parent: 'setup' });
   });
 });

@@ -8,6 +8,7 @@ import {
   Invitation,
   ParentAlerts,
   ParentalConsent,
+  Role,
   Session,
   TeacherProfile,
 } from '@core/models/auth.model';
@@ -49,6 +50,12 @@ interface AuthState {
   busy: boolean;
   error: FlowError | null;
 }
+
+/** The space a flow opens on: the step 2 it leads to. A sign-in lets the app choose (A-22). */
+const FLOW_SPACES: Record<Exclude<Intent, 'sign-in'>, Role> = {
+  'sign-up': 'teacher',
+  invitation: 'parent',
+};
 
 /** Consents belong to one invitation and one contact: forgotten when either changes. */
 const NO_CONSENTS = { requiredConsents: null, givenConsents: [] } satisfies Partial<AuthState>;
@@ -201,12 +208,15 @@ export const AuthFlowStore = signalStore(
         const invitation = store.invitation();
         const acceptance = invitation ? { invitation, consents: store.givenConsents() } : undefined;
         const intent = store.intent();
-        const opened = await call(() => api.verifyCode(identifier, code, intent, acceptance));
+        const opened = await call(async () => {
+          const opening = await api.verifyCode(identifier, code, intent, acceptance);
+          // A sign-in reopens the space chosen by the app (A-22); a sign-up or an
+          // acceptance opens the space it leads to (teacher profile, parent alerts).
+          if (intent === 'sign-in') await session.signIn(opening, identifier);
+          else await session.open(opening, identifier, FLOW_SPACES[intent]);
+          return session.session();
+        });
         if (!opened) return null;
-        // A sign-in reopens the space chosen by the app (A-22); a sign-up or an
-        // acceptance opens the space it leads to (teacher profile, parent alerts).
-        if (intent === 'sign-in') session.signIn(opened);
-        else session.open(opened);
         // The invitation is accepted: the join ends, the parent alerts follow.
         if (store.joining()) patchState(store, { joining: false });
         return opened;
@@ -227,17 +237,22 @@ export const AuthFlowStore = signalStore(
       async completeProfile(profile: TeacherProfile): Promise<boolean> {
         const current = session.session();
         if (!current) return false;
-        const active = await call(() => api.completeProfile(current, profile));
-        if (active) session.open(active);
-        return active !== null;
+        const name = await call(() => api.completeProfile(current, profile));
+        if (name === null) return false;
+        session.completeStep('teacher', name);
+        return true;
       },
 
       async saveAlerts(alerts: ParentAlerts): Promise<boolean> {
         const current = session.session();
         if (!current) return false;
-        const active = await call(() => api.saveAlerts(current, alerts));
-        if (active) session.open(active);
-        return active !== null;
+        const saved = await call(async () => {
+          await api.saveAlerts(current, alerts);
+          return true;
+        });
+        if (!saved) return false;
+        session.completeStep('parent');
+        return true;
       },
     };
   }),

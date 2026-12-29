@@ -114,6 +114,17 @@
   border-top-right-radius: var(--mk-rayon-pleine);
 }
 
+// Why the session ended (a refused renewal): a refusal, in its degree's colour (§7.6).
+.ended {
+  margin: 0;
+  font: var(--mk-secondaire);
+  color: var(--mk-refus);
+
+  &.is-warning {
+    color: var(--mk-attente);
+  }
+}
+
 .text-action {
   height: var(--mk-h-action);
   border: 0;

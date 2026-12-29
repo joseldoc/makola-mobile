@@ -4,6 +4,8 @@ import { Router, provideRouter } from '@angular/router';
 import { provideI18n } from '@core/i18n';
 import { Identifier, Invitation, ParentalConsent } from '@core/models/auth.model';
 import { AuthApi } from '@core/services/auth-api';
+import { MockSessionGrants } from '@core/services/mock-session-grants';
+import { SessionGrants } from '@core/services/session-grants';
 import { LanguageStore } from '@core/store/language/language.store';
 
 import { AuthFlowStore } from '../../state/auth.store';
@@ -33,6 +35,7 @@ describe('ConsentsPageComponent — Kenyan parental consents (RI-20)', () => {
         provideRouter([]),
         provideI18n(),
         AuthFlowStore,
+        { provide: SessionGrants, useClass: MockSessionGrants },
         {
           provide: AuthApi,
           useValue: {

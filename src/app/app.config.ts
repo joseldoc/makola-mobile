@@ -7,11 +7,9 @@ import { provideI18n } from '@core/i18n';
 import { acceptLanguageInterceptor } from '@core/interceptors/accept-language.interceptor';
 import { accessTokenInterceptor } from '@core/interceptors/access-token.interceptor';
 import { idempotencyKeyInterceptor } from '@core/interceptors/idempotency-key.interceptor';
-import { AccessTokenSource } from '@core/services/access-token-source';
 import { provideApiEndpoints } from '@core/services/api-endpoints';
-import { AuthApi } from '@core/services/auth-api';
-import { MockAuthApi } from '@core/services/mock-auth-api';
-import { NoAccessToken } from '@core/services/no-access-token';
+import { provideMockAuth } from '@core/services/provide-mock-auth';
+import { provideSession } from '@core/store/session/session.store';
 import { provideTheme } from '@core/store/theme/theme.store';
 
 import { MockStudentRecordApi } from './student/services/mock-student-record-api';
@@ -38,11 +36,13 @@ export const appConfig: ApplicationConfig = {
       ]),
     ),
     provideApiEndpoints(environment.api),
-    // No token until real authentication (issue #21): requests leave without one.
-    { provide: AccessTokenSource, useClass: NoAccessToken },
-    // Mock authentication server until the backend exists —
-    // swap for the HTTP implementation, no screen changes.
-    { provide: AuthApi, useClass: MockAuthApi },
+    // The session's tokens (secure storage, renewal), restored before the first
+    // navigation; the interceptor presents their access token.
+    provideSession(),
+    // Mock authentication server until the backend exists — its API and the
+    // grants that renew its tokens, together. Swap both for Identity's HTTP
+    // implementations (#22), no screen changes.
+    provideMockAuth(),
     // Sample grades server, same: the HTTP implementation will replace it here.
     { provide: StudentRecordApi, useClass: MockStudentRecordApi },
     // 'md' mode: the @makola system follows Material (M2/M3), not Ionic's iOS style.
