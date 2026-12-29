@@ -1,3 +1,5 @@
+import type { Language } from '@core/i18n/language';
+
 import { CountryCode } from './country';
 import type { TokenPair } from './session-tokens';
 
@@ -38,23 +40,78 @@ export interface Identifier {
 export type Intent = 'sign-up' | 'sign-in' | 'invitation';
 
 export interface CodeRequest {
+  /**
+   * The challenge the code was sent for — presented back with the code typed
+   * (Identity: `challengeId`). Opaque to the app; a new code request replaces it.
+   */
+  challenge: string;
   /** Anti-spam delay before a new code can be requested, in seconds. */
   resendIn: number;
 }
 
+/** A code typed, for the challenge it was sent for. */
+export interface CodeEntry {
+  identifier: Identifier;
+  challenge: string;
+  code: string;
+}
+
+/**
+ * Right code, no account for the identifier: the next step of a sign-up
+ * (Identity: `registration_required`). The account is created with it at the
+ * end of the teacher's sign-up (`AuthApi.register`) — single use, short-lived.
+ */
+export interface Registration {
+  /** Opaque to the app: presented once, with the new account's details. */
+  readonly token: string;
+  /** Validity from its receipt, in seconds (10 min at Identity). */
+  readonly expiresIn: number;
+}
+
+/** What a right code gives: a session, or the registration of an account to create. */
+export type CodeOutcome =
+  | { readonly kind: 'session'; readonly opening: SessionOpening }
+  | { readonly kind: 'registration'; readonly registration: Registration };
+
 export type Level = 'primary' | 'middle' | 'high' | 'university';
 
-/** Mandatory teacher profile (US-P01), in three steps. */
-export interface TeacherProfile {
+/** The documents a new account accepts, explicitly, in their current version (RI-16). */
+export interface AcceptedTerms {
+  /** Terms of use. */
+  terms: boolean;
+  privacy: boolean;
+}
+
+/**
+ * What a new teacher account is created with (US-P01, ID-01): the name, the
+ * country and the documents accepted. Asked only when an account is created —
+ * an account that exists already has them (A-21: a parent becoming a teacher).
+ */
+export interface AccountDetails {
   /** Family name — upper-case on class lists, a school convention. */
   lastName: string;
   firstName: string;
+  /** Deduced from the phone number's calling code; asked only for an email sign-up. */
+  country: CountryCode;
+  accepted: AcceptedTerms;
+}
+
+/** An account to create: its details, and the language of its messages (RI-19) — the interface's. */
+export interface NewAccount extends AccountDetails {
+  language: Language;
+}
+
+/**
+ * The teacher's step 2 (US-P01; decision of 17 December 2026, issue #22): what
+ * they teach, at which levels, and where. Kept by Identity
+ * (`PUT /v1/me/teacher-profile`): the step is done when it exists.
+ */
+export interface TeachingProfile {
+  /** Codes of `SUBJECTS` (`maths`, `physics`…): 1 to 10. */
   subjects: string[];
   levels: Level[];
   /** The city only — never the exact address (RM-07). */
   city: string;
-  /** Deduced from the phone number's calling code; asked only for an email sign-up. */
-  country: CountryCode;
 }
 
 /** Parent invitation: 6-digit code, single use, 7 days (RM-12). */
@@ -114,9 +171,11 @@ export interface SessionOpening {
   /** The account's name, when it has one — not in the token (Identity §7: no name, number nor email). */
   readonly name?: string;
   /**
-   * The roles whose step 2 is done. Its real source is the service that keeps
-   * each step's data — the teacher profile in Identity, the parent's alerts in
-   * Notification (decision of 17 December 2026, issue #22); today the mock's.
+   * The roles whose step 2 is done, from the service that keeps each step's
+   * data (decision of 17 December 2026, issue #22): the teacher profile in
+   * Identity (`GET /v1/me`, `teacherProfile`); the parent's alerts in
+   * Notification, whose contract is not published — until then the device
+   * keeps that step (`DeviceSteps`).
    */
   readonly ready: readonly Role[];
 }

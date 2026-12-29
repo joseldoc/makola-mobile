@@ -19,7 +19,7 @@
         {{ hint() }}
       </p>
     } @else {
-      @let serverError = store.errorMessage();
+      @let serverError = errorText();
       <app-text-field
         [formField]="form.value"
         [label]="'auth.identifier.emailLabel' | transloco"
@@ -29,11 +29,7 @@
         enterkeyhint="send"
         [placeholder]="'auth.identifier.emailPlaceholder' | transloco"
         [state]="serverError ? 'error' : 'idle'"
-        [message]="
-          serverError
-            ? (serverError.key | transloco: serverError.params)
-            : ('auth.identifier.emailHint' | transloco)
-        "
+        [message]="serverError ?? ('auth.identifier.emailHint' | transloco)"
       />
     }
   </form>

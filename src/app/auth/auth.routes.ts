@@ -49,6 +49,14 @@ export const guestOrJoining: CanActivateFn = () => {
   return inject(Router).parseUrl(session.initialRoute());
 };
 
+/**
+ * The teacher profile (US-P01): an account to create — a right code without an
+ * account, whose registration the flow holds — or a session whose teacher step 2
+ * is still to do (`profileStep`).
+ */
+export const teacherProfileStep: CanActivateFn = (route, state) =>
+  inject(AuthFlowStore).registration() ? true : profileStep('teacher')(route, state);
+
 export const AUTH_ROUTES: Routes = [
   {
     path: '',
@@ -114,7 +122,7 @@ export const AUTH_ROUTES: Routes = [
       },
       {
         path: 'profile',
-        canActivate: [profileStep('teacher')],
+        canActivate: [teacherProfileStep],
         loadComponent: () =>
           import('./pages/profile-page/profile-page').then((m) => m.ProfilePageComponent),
       },

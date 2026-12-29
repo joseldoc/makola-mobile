@@ -1,4 +1,5 @@
 import { Level, ParentAlerts } from '@core/models/auth.model';
+import { CountryCode } from '@core/models/country';
 import { PeriodKind, periodSplit } from '@core/models/period';
 
 export interface Option<T extends string = string> {
@@ -68,3 +69,20 @@ export const DEFAULT_ALERTS: ParentAlerts = {
   reportCardAvailable: true,
   weeklySummary: false,
 };
+
+/**
+ * What the teacher profile screen holds (US-P01): the new account's details —
+ * asked only when an account is created — and the teaching profile. Kept by the
+ * flow when the sign-up has to ask for a new code (`AuthFlowStore.draft`).
+ */
+export interface ProfileForm {
+  lastName: string;
+  firstName: string;
+  /** The terms of use and the privacy policy, accepted one by one (RI-16). */
+  terms: boolean;
+  privacy: boolean;
+  subjects: string[];
+  levels: Level[];
+  city: string;
+  country: CountryCode;
+}

@@ -28,8 +28,8 @@
 
     <p class="intro">{{ 'auth.consents.withdrawal' | transloco: { name: firstName() } }}</p>
 
-    @if (store.errorMessage(); as error) {
-      <p class="error-text" role="alert">{{ error.key | transloco: error.params }}</p>
+    @if (errorText(); as error) {
+      <p class="error-text" role="alert">{{ error }}</p>
     }
   </div>
 

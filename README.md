@@ -35,6 +35,27 @@ npm start
 
 This runs `ng serve`. Once it's running, open your browser at `http://localhost:4200/`. The app automatically reloads whenever you modify source files.
 
+### Against a local Identity
+
+`npm start` uses a mock authentication server (code `123456`, accounts kept in the browser's `localStorage`). To sign in and sign up against [makola-identity](https://github.com/joseldoc/makola-identity) run locally instead:
+
+1. In makola-identity, start its database and the service with the `dev` profile (port 8080; `http://localhost:4200` is among its CORS origins):
+
+   ```bash
+   docker compose up -d postgres
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   ```
+
+2. Here, serve the `identity` build configuration (`src/environments/environment.identity.ts`):
+
+   ```bash
+   npm run start:identity
+   ```
+
+3. The codes Identity sends are listed on `GET http://localhost:8080/dev/messages` (profile `dev` only). For codes sent by SMS to show there, the country's `sms_provider` must be `in-memory` in Identity's database (see its `application-dev.yml`).
+
+The teacher profile needs makola-identity's PR #36 (`PUT /v1/me/teacher-profile`). The parent invitation flow is not served against Identity yet (issue #24): it answers that joining is not available.
+
 ## Building
 
 Build the project for production:
@@ -42,6 +63,8 @@ Build the project for production:
 ```bash
 npm run build
 ```
+
+The production build signs in against makola-identity, whose production address is not chosen yet (`https://identity.makola.invalid`, a domain that never resolves). **Do not publish it before issue #24**: the parent invitation flow is not served by Identity's adapter yet.
 
 Build artifacts are output to `dist/makola-mobile/browser`. For a development build with source maps and no optimization:
 

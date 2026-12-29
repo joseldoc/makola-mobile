@@ -3,20 +3,24 @@ import { Injectable } from '@angular/core';
 import { AuthApi, AuthError } from './auth-api';
 import { issueMockTokens, newMockSessionId } from './mock-tokens';
 import {
+  CodeEntry,
+  CodeOutcome,
   CodeRequest,
   Identifier,
   Intent,
   Invitation,
   InvitationAcceptance,
+  NewAccount,
   PARENTAL_CONSENTS,
   ParentAlerts,
   ParentalConsent,
+  Registration,
   Session,
   SessionOpening,
-  TeacherProfile,
+  TeachingProfile,
 } from '@core/models/auth.model';
 import { CountryCode, countryOfNumber } from '@core/models/country';
-import { heldRoles, parseSession, showing, withRole } from '@core/models/session';
+import { accountName, heldRoles, parseSession, showing, withRole } from '@core/models/session';
 
 /** Code accepted by the mock server — any other entry is refused. */
 export const DEMO_CODE = '123456';
@@ -67,6 +71,8 @@ const PARENTAL_CONSENTS_BY_COUNTRY: Record<CountryCode, ParentalConsent[]> = {
 
 const LATENCY_MS = 700;
 const RESEND_S = 45;
+/** Validity of a registration, as Identity's (10 min). */
+const REGISTRATION_S = 600;
 const ACCOUNTS_KEY = 'mk.mock.accounts';
 /** Consents given, by account id then student id — as Identity keeps them (`consent`). */
 const CONSENTS_KEY = 'mk.mock.consents';
@@ -75,9 +81,16 @@ type Accounts = Record<string, Session>;
 type GivenConsents = Record<string, Record<string, ParentalConsent[]>>;
 
 /**
- * Mock authentication server — this repository has no backend yet.
- * Created accounts are kept in `localStorage` so that signing in finds a
- * previous sign-up. OTP code: {@link DEMO_CODE}. A session opens with tokens in
+ * Mock authentication server, for `npm start` and the tests (Identity's own
+ * adapter is `IdentityAuthApi`). Created accounts are kept in `localStorage` so
+ * that signing in finds a previous sign-up. OTP code: {@link DEMO_CODE}.
+ * Idempotency keys are not simulated: the mock does each write once anyway.
+ *
+ * Sign-up follows Identity's order: the right code for a contact without an
+ * account gives a registration (single use, in memory), and the account is
+ * created at the end of the teacher's sign-up, with its name and the documents
+ * accepted (`register`). Unlike Identity (RI-01), the mock tells an unknown
+ * contact at the code request of a sign-in, and a teacher at that of a sign-up. A session opens with tokens in
  * Identity's form, unsecured and never sendable (`mock-tokens.ts`): the app reads
  * the account and its roles in their claims, as it will with Identity. Provided
  * with `MockSessionGrants`, which renews them (`provideMockAuth()`).
@@ -100,7 +113,10 @@ type GivenConsents = Record<string, Record<string, ParentalConsent[]>>;
  */
 @Injectable()
 export class MockAuthApi extends AuthApi {
-  async requestCode(identifier: Identifier, intent: Intent): Promise<CodeRequest> {
+  /** Registrations given and not used yet: token → contact. */
+  private readonly registrations = new Map<string, Identifier>();
+
+  async requestCode(identifier: Identifier, intent: Intent, _key: string): Promise<CodeRequest> {
     await this.network();
     const account = this.accounts()[this.key(identifier)];
     // A-21 (8 November 2026): only a teacher account is refused a sign-up — a
@@ -111,34 +127,30 @@ export class MockAuthApi extends AuthApi {
       throw new AuthError('existing-account');
     if (intent === 'sign-in' && !account) throw new AuthError('unknown-account');
     console.info(`[MockAuthApi] Code sent to ${identifier.value}: ${DEMO_CODE}`);
-    return { resendIn: RESEND_S };
+    return { challenge: `mock-challenge-${crypto.randomUUID()}`, resendIn: RESEND_S };
   }
 
   async verifyCode(
-    identifier: Identifier,
-    code: string,
+    { identifier, code }: CodeEntry,
     intent: Intent,
+    _key: string,
     acceptance?: InvitationAcceptance,
-  ): Promise<SessionOpening> {
+  ): Promise<CodeOutcome> {
     await this.network();
     if (code !== DEMO_CODE) throw new AuthError('wrong-code');
 
     const existing = this.accounts()[this.key(identifier)];
-    if (intent === 'sign-in' && existing) return this.opening(existing);
+    if (intent === 'sign-in' && existing) return this.session(existing);
     if (intent !== 'invitation') {
-      // Sign-up: a teacher account, profile to fill (ID-01). An existing account
-      // that is not a teacher's keeps its id, its roles and its name, and receives
-      // the teacher role, shown — the profile comes next (A-21). A teacher account
-      // is refused, as at the code request: nothing is written.
-      if (existing?.roles.teacher !== undefined) throw new AuthError('existing-account');
-      const account: Session = existing ?? {
-        id: crypto.randomUUID(),
-        identifier,
-        activeRole: 'teacher',
-        roles: { teacher: 'setup' },
-      };
-      const teacher = withRole(account, 'teacher', 'setup');
-      return this.opening(this.update(showing(teacher, 'teacher') ?? teacher));
+      // No account: the registration of a teacher account, created at the end
+      // of the sign-up (ID-01). An existing account that is not a teacher's
+      // keeps its id, its roles and its name, and receives the teacher role,
+      // shown — the profile comes next (A-21). A teacher account is refused, as
+      // at the code request: nothing is written.
+      if (!existing) return { kind: 'registration', registration: this.registration(identifier) };
+      if (existing.roles.teacher !== undefined) throw new AuthError('existing-account');
+      const teacher = withRole(existing, 'teacher', 'setup');
+      return this.session(this.update(showing(teacher, 'teacher') ?? teacher));
     }
 
     // RI-20: every consent asked must be given — otherwise refused before anything is written.
@@ -169,14 +181,36 @@ export class MockAuthApi extends AuthApi {
     // Only what was asked is recorded: a document given beyond it has no effect.
     if (invitation && required.length)
       this.recordConsents(opened.id, invitation.studentId, required);
-    return this.opening(opened);
+    return this.session(opened);
   }
 
-  async completeProfile(session: Session, profile: TeacherProfile): Promise<string> {
+  async register(
+    registration: Registration,
+    account: NewAccount,
+    _key: string,
+  ): Promise<SessionOpening> {
     await this.network();
-    const name = `${profile.lastName.toUpperCase()} ${profile.firstName}`;
-    this.update(withRole({ ...session, name }, 'teacher', 'ready'));
-    return name;
+    const identifier = this.registrations.get(registration.token);
+    if (!identifier) throw new AuthError('registration-expired');
+    if (!account.accepted.terms || !account.accepted.privacy) {
+      // As Identity (RI-16): nothing is created without both documents accepted.
+      throw new AuthError('refused');
+    }
+    this.registrations.delete(registration.token);
+    if (this.accounts()[this.key(identifier)]) throw new AuthError('existing-account');
+    const created = this.update({
+      id: crypto.randomUUID(),
+      identifier,
+      name: accountName(account.firstName, account.lastName),
+      activeRole: 'teacher',
+      roles: { teacher: 'setup' },
+    });
+    return this.opening(created);
+  }
+
+  async saveTeacherProfile(session: Session, _profile: TeachingProfile): Promise<void> {
+    await this.network();
+    this.update(withRole(session, 'teacher', 'ready'));
   }
 
   async checkInvitation(code: string): Promise<Invitation> {
@@ -221,6 +255,17 @@ export class MockAuthApi extends AuthApi {
     const account = this.accounts()[this.key(contact)];
     const given = account ? (this.consents()[account.id]?.[invitation.studentId] ?? []) : [];
     return PARENTAL_CONSENTS.filter((consent) => asked.has(consent) && !given.includes(consent));
+  }
+
+  /** A registration for `identifier`, single use. */
+  private registration(identifier: Identifier): Registration {
+    const token = `mock-registration-${crypto.randomUUID()}`;
+    this.registrations.set(token, identifier);
+    return { token, expiresIn: REGISTRATION_S };
+  }
+
+  private session(account: Session): CodeOutcome {
+    return { kind: 'session', opening: this.opening(account) };
   }
 
   /**

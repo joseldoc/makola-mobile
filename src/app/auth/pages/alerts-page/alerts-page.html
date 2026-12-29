@@ -31,8 +31,8 @@
     <div class="summary">
       <p class="estimate" aria-live="polite">{{ estimate() }}</p>
       <p class="guarantee">{{ 'auth.alerts.guarantee' | transloco }}</p>
-      @if (store.errorMessage(); as error) {
-        <p class="error-text" role="alert">{{ error.key | transloco: error.params }}</p>
+      @if (errorText(); as error) {
+        <p class="error-text" role="alert">{{ error }}</p>
       }
     </div>
   </div>

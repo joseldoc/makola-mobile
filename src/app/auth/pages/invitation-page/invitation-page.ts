@@ -9,6 +9,7 @@ import { FooterActionComponent } from '@shared/actions/footer-action/footer-acti
 
 import { AuthBannerComponent, CodeSlotsComponent, CodeSlotsState } from '../../components';
 import { AuthFlowStore } from '../../state/auth.store';
+import { injectFlowErrorText } from '../flow-error-text';
 
 const LENGTH = 6;
 
@@ -36,6 +37,8 @@ const LENGTH = 6;
 })
 export class InvitationPageComponent {
   protected readonly store = inject(AuthFlowStore);
+  /** The flow's refusal, translated: the server's `detail` first. */
+  protected readonly errorText = injectFlowErrorText();
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
   private readonly t = injectTranslate();

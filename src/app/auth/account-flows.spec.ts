@@ -83,6 +83,17 @@ async function press(key: string): Promise<void> {
   await settle();
 }
 
+const checkboxes = () => screen().querySelectorAll<HTMLElement>('app-checkbox [role="checkbox"]');
+const footerLabel = () => screen().querySelector('app-footer-action button')!.textContent!.trim();
+/** The number of subjects offered, before the levels in the same step. */
+const SUBJECT_COUNT = 8;
+
+/** Types `value` in a text field, as the keyboard would. */
+function fill(input: HTMLInputElement, value: string): void {
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+}
+
 async function footer(): Promise<void> {
   screen().querySelector<HTMLButtonElement>('app-footer-action button')!.click();
   await settle();
@@ -236,9 +247,12 @@ describe('Account flows (8 November 2026)', () => {
         roles: { parent: 'ready', teacher: 'setup' },
       });
       expect(screen().textContent).toContain('Your account already has a parent space');
+      // Its name is known already: no identity step, two steps only.
+      expect(screen().textContent).toContain('Step 1 of 2');
+      expect(screen().querySelector('app-text-field')).toBeNull();
     });
 
-    it('a new teacher: the profile says nothing of a parent space', async () => {
+    it('a new teacher: the account is created at the end of the profile, with its name and the documents', async () => {
       seed([]);
       await start('/auth/sign-up');
 
@@ -246,9 +260,42 @@ describe('Account flows (8 November 2026)', () => {
       await press('Enter');
       await type('123456');
 
+      // No account yet: the profile creates it — three steps, nothing of a parent space.
       expect(url()).toBe('/auth/profile');
-      expect(session().session()?.roles).toEqual({ teacher: 'setup' });
+      expect(session().signedIn()).toBe(false);
+      expect(screen().textContent).toContain('Step 1 of 3');
       expect(screen().textContent).not.toContain('parent space');
+
+      const fields = screen().querySelectorAll<HTMLInputElement>('app-text-field input');
+      fill(fields[0], 'Nkouka');
+      fill(fields[1], 'Joseph');
+      await settle();
+      // The documents are not ticked in advance: the button says what is missing.
+      expect(footerLabel()).toBe('Accept the terms of use');
+      for (const box of Array.from(checkboxes())) box.click();
+      await settle();
+      await footer();
+
+      expect(screen().textContent).toContain('Step 2 of 3');
+      checkboxes()[0].click(); // Mathematics
+      checkboxes()[SUBJECT_COUNT].click(); // Primary
+      await settle();
+      await footer();
+
+      // A city with a figure is refused while typing, before any call (ID-15).
+      fill(screen().querySelector<HTMLInputElement>('app-text-field input')!, 'Brazzaville 2');
+      await settle();
+      expect(footerLabel()).toBe('Correct the city');
+      screen().querySelector<HTMLButtonElement>('button.city')!.click();
+      await settle();
+      await footer();
+
+      expect(url()).toBe('/classroom');
+      expect(session().session()).toMatchObject({
+        name: 'NKOUKA Joseph',
+        activeRole: 'teacher',
+        roles: { teacher: 'ready' },
+      });
     });
 
     it('a teacher signing up again is told to sign in', async () => {

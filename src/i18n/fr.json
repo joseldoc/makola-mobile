@@ -126,7 +126,17 @@
       "parental-consent-required": "Il manque un consentement demandé pour cette invitation. Revenez en arrière, continuez de nouveau et cochez chaque case affichée.",
       "consents-declined": "Aucun rattachement n'a été fait : sans les consentements demandés, votre enfant ne peut pas être suivi dans @makola. Si vous changez d'avis, saisissez de nouveau le code avant son échéance.",
       "other-account": "Ce téléphone est connecté avec {{account}} : l'invitation s'accepte pour ce contact. Si elle a été envoyée à {{identifier}}, déconnectez-vous, puis saisissez de nouveau le code depuis l'écran d'accueil.",
-      "unexpected": "Le serveur n'a pas répondu. Réessayez dans un instant."
+      "unexpected": "Le serveur n'a pas répondu. Réessayez dans un instant.",
+      "code-expired": "Ce code ne sert plus. Demandez un nouveau code.",
+      "sign-in-instead": "{{identifier}} a déjà un compte professeur : connectez-vous avec lui. Demandez un nouveau code ci-dessous.",
+      "registration-expired": "Le délai pour créer le compte est passé. Demandez un nouveau code : votre saisie est gardée.",
+      "session-expired": "Votre session a pris fin. Reconnectez-vous avec un nouveau code.",
+      "closure-requested": "Vous avez demandé la clôture de ce compte : il ne s'ouvre plus d'ici son échéance. L'annulation depuis l'application n'est pas encore possible : contactez le support @makola.",
+      "recovery-pending": "Le support @makola récupère ce compte : il ne s'ouvre plus qu'avec le nouveau contact désigné. Connectez-vous avec ce contact.",
+      "no-space": "Ce compte n'a ni espace professeur ni espace parent : pour l'instant, l'application ne sert que les professeurs et les parents. Pour enseigner avec ce compte, passez par « Créer un compte professeur ».",
+      "confirmation-required": "Ce compte n'a pas servi depuis plus de 6 mois : une connexion par SMS doit être confirmée par un code envoyé à son autre contact, ce que l'application ne permet pas encore. Si le compte a une adresse email, connectez-vous avec elle.",
+      "second-factor-required": "C'est un compte d'administration : sa connexion demande un second facteur, que l'application ne propose pas. Connectez-vous avec un compte professeur ou parent.",
+      "invitation-unavailable": "Rejoindre avec un code d'invitation n'est pas encore possible dans cette version de l'application. Gardez le code : il reste valable jusqu'à son échéance."
     },
     "phone": {
       "label": "Téléphone",
@@ -294,20 +304,25 @@
       "steps": {
         "identity": {
           "title": "Qui êtes-vous ?",
-          "subtitle": "Étape 1 sur 3 · Identité",
+          "subtitle": "Étape {{n}} sur {{total}} · Identité",
           "intro": "Votre nom tel que les parents et les établissements le liront."
         },
         "subjects": {
           "title": "Vos matières",
-          "subtitle": "Étape 2 sur 3 · Enseignement",
+          "subtitle": "Étape {{n}} sur {{total}} · Enseignement",
           "intro": "Ce que vous enseignez, et à quel niveau. Vous pourrez compléter plus tard."
         },
         "city": {
           "title": "Où enseignez-vous ?",
-          "subtitle": "Étape 3 sur 3 · Ville",
+          "subtitle": "Étape {{n}} sur {{total}} · Ville",
           "intro": "Votre ville suffit : votre adresse exacte ne vous sera jamais demandée."
         }
       },
+      "noAccountYet": "Aucun compte n'utilise encore ce contact : ces étapes créent un compte professeur.",
+      "documentsTitle": "Conditions d'utilisation",
+      "terms": "J'accepte les conditions générales d'utilisation",
+      "privacy": "J'accepte la politique de confidentialité",
+      "newCode": "Demander un nouveau code",
       "keepsParentSpace": "Votre compte a déjà un espace parent : il reste tel quel. Une fois votre profil rempli, vous passerez d'un espace à l'autre depuis votre compte, en haut de l'écran.",
       "lastName": "Nom de famille",
       "firstName": "Prénom",
@@ -324,7 +339,9 @@
       "errors": {
         "lastName": "Saisissez votre nom de famille.",
         "firstName": "Saisissez votre prénom.",
-        "city": "Indiquez la ville où vous enseignez."
+        "city": "Indiquez la ville où vous enseignez.",
+        "cityFormat": "Indiquez le nom de la ville seule, sans chiffre ni virgule.",
+        "nameTooLong": "{{max}} caractères au plus."
       },
       "missing": {
         "lastName": "Saisissez votre nom de famille",
@@ -332,7 +349,11 @@
         "subjects": "Choisissez au moins une matière",
         "levels": "Choisissez au moins un niveau",
         "city": "Indiquez votre ville",
-        "country": "Choisissez votre pays"
+        "cityFormat": "Corrigez la ville",
+        "nameTooLong": "Raccourcissez le nom",
+        "country": "Choisissez votre pays",
+        "terms": "Acceptez les conditions générales d'utilisation",
+        "privacy": "Acceptez la politique de confidentialité"
       }
     }
   },

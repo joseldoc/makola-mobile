@@ -8,7 +8,6 @@ import { acceptLanguageInterceptor } from '@core/interceptors/accept-language.in
 import { accessTokenInterceptor } from '@core/interceptors/access-token.interceptor';
 import { idempotencyKeyInterceptor } from '@core/interceptors/idempotency-key.interceptor';
 import { provideApiEndpoints } from '@core/services/api-endpoints';
-import { provideMockAuth } from '@core/services/provide-mock-auth';
 import { provideSession } from '@core/store/session/session.store';
 import { provideTheme } from '@core/store/theme/theme.store';
 
@@ -39,10 +38,10 @@ export const appConfig: ApplicationConfig = {
     // The session's tokens (secure storage, renewal), restored before the first
     // navigation; the interceptor presents their access token.
     provideSession(),
-    // Mock authentication server until the backend exists — its API and the
-    // grants that renew its tokens, together. Swap both for Identity's HTTP
-    // implementations (#22), no screen changes.
-    provideMockAuth(),
+    // The authentication server — its API and the grants that renew its tokens,
+    // together — chosen per build configuration (src/environments/): the mock
+    // for `npm start` and the tests, makola-identity otherwise. No screen changes.
+    environment.auth(),
     // Sample grades server, same: the HTTP implementation will replace it here.
     { provide: StudentRecordApi, useClass: MockStudentRecordApi },
     // 'md' mode: the @makola system follows Material (M2/M3), not Ionic's iOS style.

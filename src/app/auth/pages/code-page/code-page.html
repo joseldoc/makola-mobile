@@ -10,16 +10,18 @@
   <div class="input-area">
     <app-code-slots [value]="code()" [state]="state()" />
 
-    @let error = store.errorMessage();
+    @let error = errorText();
     <p class="hint" [class.is-error]="!!error" [attr.role]="error ? 'alert' : null">
       @if (error) {
-        {{ error.key | transloco: error.params }}
+        {{ error }}
       } @else if (store.busy()) {
         {{ 'auth.code.checking' | transloco }}
       } @else if (wait() > 0) {
         {{ 'auth.code.resendIn' | transloco: { seconds: wait() } }}
       } @else {
         {{ 'auth.code.nothingReceived' | transloco }}
+      }
+      @if (!store.busy() && wait() === 0) {
         <button type="button" class="resend" (click)="resend()">
           {{ 'auth.code.resend' | transloco }}
         </button>

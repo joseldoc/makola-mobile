@@ -36,6 +36,7 @@ import {
 import { CountrySheetActions } from '../../enums/country-sheet-actions.enum';
 import { ContactNext } from '../../models/auth.model';
 import { AuthFlowStore } from '../../state/auth.store';
+import { injectFlowErrorText } from '../flow-error-text';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -75,6 +76,8 @@ export class IdentifierPageComponent implements OnInit {
   readonly intent = input.required<Intent>();
 
   protected readonly store = inject(AuthFlowStore);
+  /** The flow's refusal, translated: the server's `detail` first. */
+  protected readonly errorText = injectFlowErrorText();
   private readonly router = inject(Router);
   private readonly t = injectTranslate();
 
@@ -127,8 +130,8 @@ export class IdentifierPageComponent implements OnInit {
 
   /** Hint under the phone field: progress, then the refusal if there is one. */
   protected readonly hint = computed(() => {
-    const serverError = this.store.errorMessage();
-    if (serverError) return this.t(serverError.key, serverError.params);
+    const serverError = this.errorText();
+    if (serverError) return serverError;
     const error = this.form.value().errors()[0];
     if (error?.kind === 'format') return error.message ?? '';
     const length = this.country().length;
@@ -180,22 +183,30 @@ export class IdentifierPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.store.start(this.intent());
+    // A sign-up handed over to the sign-in (A-21) keeps its contact and its message.
+    const carried = this.store.start(this.intent());
     const own = this.intent() === 'invitation' ? this.store.joiningContact() : null;
-    if (own) this.prefill(own);
+    const prefilled = carried ?? own;
+    if (prefilled) this.prefill(prefilled);
   }
 
-  /** The account's own contact, as if typed: the parent only confirms it. */
+  /**
+   * A contact already known, as if typed: the parent only confirms it (A-23),
+   * the teacher sends it again (A-21). Not a new input: a message carried with it stays.
+   */
   private prefill(identifier: Identifier): void {
     if (identifier.channel === 'email') {
       this.channel.set('email');
+      this.submitted = identifier.value;
       this.model.set({ value: identifier.value });
       return;
     }
     const country = countryOfNumber(identifier.value);
     if (!country) return;
     this.countryCode.set(country.code);
-    this.model.set({ value: identifier.value.slice(1 + country.callingCode.length) });
+    const digits = identifier.value.slice(1 + country.callingCode.length);
+    this.submitted = digits;
+    this.model.set({ value: digits });
   }
 
   protected digit(d: string): void {

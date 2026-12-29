@@ -29,7 +29,7 @@ describe('ConsentsPageComponent — Kenyan parental consents (RI-20)', () => {
 
   async function open(required: ParentalConsent[]): Promise<void> {
     localStorage.clear();
-    api = { requestCode: vi.fn().mockResolvedValue({ resendIn: 45 }) };
+    api = { requestCode: vi.fn().mockResolvedValue({ challenge: 'challenge-1', resendIn: 45 }) };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -114,7 +114,7 @@ describe('ConsentsPageComponent — Kenyan parental consents (RI-20)', () => {
     expect(footerButton().textContent!.trim()).toBe('Get the code');
 
     await press(footerButton());
-    expect(api.requestCode).toHaveBeenCalledWith(kenyan, 'invitation');
+    expect(api.requestCode).toHaveBeenCalledWith(kenyan, 'invitation', expect.any(String));
     expect(store.givenConsents()).toEqual(['CHILD_DATA', 'CROSS_BORDER_TRANSFER']);
     expect(navigateByUrl).toHaveBeenCalledWith('/auth/code');
   });
