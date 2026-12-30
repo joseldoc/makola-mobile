@@ -12,9 +12,9 @@ import { API_ENDPOINTS, apiUrl } from './api-endpoints';
 import { SessionGrants } from './session-grants';
 
 /**
- * Renewal and closing of a session by Identity (contract `openapi.yaml`). Not
- * provided yet: it goes with the HTTP `AuthApi` (#22), in place of
- * `provideMockAuth()`.
+ * Renewal and closing of a session by Identity (contract `openapi.yaml`).
+ * Provided with `IdentityAuthApi`, which opens the sessions, by
+ * `provideIdentityAuth()`.
  *
  * - Renewal: `POST /oauth2/token`, grant `refresh_token`, a form
  *   (`application/x-www-form-urlencoded`) for the public client, without

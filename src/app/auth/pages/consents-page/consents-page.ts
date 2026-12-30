@@ -19,6 +19,7 @@ import { FooterActionComponent } from '@shared/actions/footer-action/footer-acti
 import { OutlinedButtonComponent } from '@shared/actions/outlined-button/outlined-button';
 
 import { AuthFlowStore } from '../../state/auth.store';
+import { injectFlowErrorText } from '../flow-error-text';
 
 /**
  * Parental consents container (RI-20), between the parent's number and the code:
@@ -45,6 +46,8 @@ import { AuthFlowStore } from '../../state/auth.store';
 })
 export class ConsentsPageComponent {
   protected readonly store = inject(AuthFlowStore);
+  /** The flow's refusal, translated: the server's `detail` first. */
+  protected readonly errorText = injectFlowErrorText();
   private readonly router = inject(Router);
   private readonly t = injectTranslate();
   private readonly boxes = viewChildren(CheckboxComponent, { read: ElementRef });

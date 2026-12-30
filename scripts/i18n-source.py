@@ -198,6 +198,7 @@ T = {
     "errors": {
       "unknown-account": ("No account uses {{identifier}}. Check it or create an account.",
                           "Aucun compte n'utilise {{identifier}}. Vérifiez la saisie ou créez un compte."),
+      # ACCOUNT_ALREADY_EXISTS; the mock's refusal of a sign-up for a teacher.
       "existing-account": ("An account already uses {{identifier}}. Sign in with it instead.",
                            "Un compte utilise déjà {{identifier}}. Connectez-vous plutôt."),
       "wrong-code": ("This code does not match the one sent. Check the message or ask for a new code.",
@@ -219,6 +220,39 @@ T = {
       "other-account": ("This phone is signed in with {{account}}: the invitation is accepted for that contact. If it was sent to {{identifier}}, sign out, then enter the code again from the welcome screen.",
                         "Ce téléphone est connecté avec {{account}} : l'invitation s'accepte pour ce contact. Si elle a été envoyée à {{identifier}}, déconnectez-vous, puis saisissez de nouveau le code depuis l'écran d'accueil."),
       "unexpected": ("The server did not answer. Try again in a moment.", "Le serveur n'a pas répondu. Réessayez dans un instant."),
+      # Identity (issue #22): each text below shows only when the server gives no
+      # `detail` of its own — its `detail` comes first, already translated.
+      # CODE_EXPIRED, CODE_EXHAUSTED: the challenge no longer serves.
+      "code-expired": ("This code can no longer be used. Ask for a new code.",
+                       "Ce code ne sert plus. Demandez un nouveau code."),
+      # A sign-up found a teacher account (A-21, ROLE_ALREADY_HELD): shown on the
+      # sign-in screen, the contact already entered.
+      "sign-in-instead": ("{{identifier}} already has a teacher account: sign in with it. Ask for a new code below.",
+                          "{{identifier}} a déjà un compte professeur : connectez-vous avec lui. Demandez un nouveau code ci-dessous."),
+      # REGISTRATION_TOKEN_INVALID: 10 minutes between the code and the account.
+      "registration-expired": ("The time to create the account has run out. Ask for a new code: what you entered is kept.",
+                               "Le délai pour créer le compte est passé. Demandez un nouveau code : votre saisie est gardée."),
+      "session-expired": ("Your session has ended. Sign in again with a new code.",
+                          "Votre session a pris fin. Reconnectez-vous avec un nouveau code."),
+      # ACCOUNT_CLOSURE_REQUESTED (RI-15): its cancellation from the app is #27.
+      "closure-requested": ("You asked for this account to be closed: it no longer opens until the closure takes effect. Cancelling it from the app is not possible yet: contact @makola support.",
+                            "Vous avez demandé la clôture de ce compte : il ne s'ouvre plus d'ici son échéance. L'annulation depuis l'application n'est pas encore possible : contactez le support @makola."),
+      # ACCOUNT_RECOVERY_PENDING (RI-12).
+      "recovery-pending": ("@makola support is recovering this account: it now opens only with the new contact chosen. Sign in with that contact.",
+                           "Le support @makola récupère ce compte : il ne s'ouvre plus qu'avec le nouveau contact désigné. Connectez-vous avec ce contact."),
+      # A school owner or an admin alone (#34): ID-14 lets any account add the teacher role.
+      "no-space": ("This account has neither a teacher nor a parent space: for now, the app serves teachers and parents only. To teach with this account, use “Create a teacher account”.",
+                   "Ce compte n'a ni espace professeur ni espace parent : pour l'instant, l'application ne sert que les professeurs et les parents. Pour enseigner avec ce compte, passez par « Créer un compte professeur »."),
+      # ID-06: a sign-in by SMS to an account unused for 6 months waits for a code
+      # on another contact; its screen is #27. A sign-in by email is not concerned.
+      "confirmation-required": ("This account has not been used for over 6 months: a sign-in by SMS must be confirmed with a code sent to its other contact, which the app cannot ask for yet. If the account has an email address, sign in with it.",
+                                "Ce compte n'a pas servi depuis plus de 6 mois : une connexion par SMS doit être confirmée par un code envoyé à son autre contact, ce que l'application ne permet pas encore. Si le compte a une adresse email, connectez-vous avec elle."),
+      # An admin's session waits for its second factor (§10): no admin space here.
+      "second-factor-required": ("This is an administration account: its sign-in needs a second factor, which the app does not offer. Sign in with a teacher or parent account.",
+                                 "C'est un compte d'administration : sa connexion demande un second facteur, que l'application ne propose pas. Connectez-vous avec un compte professeur ou parent."),
+      # Identity's adapter until #24: the invitation flow follows Identity's contract there.
+      "invitation-unavailable": ("Joining with an invitation code is not available in this version of the app yet. Keep the code: it stays valid until its expiry date.",
+                                 "Rejoindre avec un code d'invitation n'est pas encore possible dans cette version de l'application. Gardez le code : il reste valable jusqu'à son échéance."),
     },
     "phone": {
       "label": ("Phone", "Téléphone"),
@@ -411,19 +445,31 @@ T = {
       },
     },
     "profile": {
+      # {{n}} of {{total}}: three steps for an account to create, two for an account
+      # that exists (A-21) — its name is already known.
       "steps": {
         "identity": {"title": ("Who are you?", "Qui êtes-vous ?"),
-                     "subtitle": ("Step 1 of 3 · Identity", "Étape 1 sur 3 · Identité"),
+                     "subtitle": ("Step {{n}} of {{total}} · Identity", "Étape {{n}} sur {{total}} · Identité"),
                      "intro": ("Your name as parents and schools will read it.", "Votre nom tel que les parents et les établissements le liront.")},
         "subjects": {"title": ("Your subjects", "Vos matières"),
-                     "subtitle": ("Step 2 of 3 · Teaching", "Étape 2 sur 3 · Enseignement"),
+                     "subtitle": ("Step {{n}} of {{total}} · Teaching", "Étape {{n}} sur {{total}} · Enseignement"),
                      "intro": ("What you teach, and at which level. You can add more later.",
                                "Ce que vous enseignez, et à quel niveau. Vous pourrez compléter plus tard.")},
         "city": {"title": ("Where do you teach?", "Où enseignez-vous ?"),
-                 "subtitle": ("Step 3 of 3 · City", "Étape 3 sur 3 · Ville"),
+                 "subtitle": ("Step {{n}} of {{total}} · City", "Étape {{n}} sur {{total}} · Ville"),
                  "intro": ("Your city is enough: you will never be asked for your exact address.",
                            "Votre ville suffit : votre adresse exacte ne vous sera jamais demandée.")},
       },
+      # Identity: « I already have an account », but no account uses the contact
+      # (registration_required, RI-01 answers the same either way).
+      "noAccountYet": ("No account uses this contact yet: these steps create a teacher account.",
+                       "Aucun compte n'utilise encore ce contact : ces étapes créent un compte professeur."),
+      # RI-16, at the creation of the account. NOT VALIDATED LEGALLY, and the
+      # documents themselves are not published yet: to review with them.
+      "documentsTitle": ("Conditions of use", "Conditions d'utilisation"),
+      "terms": ("I accept the terms of use", "J'accepte les conditions générales d'utilisation"),
+      "privacy": ("I accept the privacy policy", "J'accepte la politique de confidentialité"),
+      "newCode": ("Ask for a new code", "Demander un nouveau code"),
       # A-21: a parent who signs up as a teacher keeps their account — said once, soberly.
       "keepsParentSpace": ("Your account already has a parent space: it stays as it is. Once your profile is done, you will go from one space to the other from your account, at the top of the screen.",
                            "Votre compte a déjà un espace parent : il reste tel quel. Une fois votre profil rempli, vous passerez d'un espace à l'autre depuis votre compte, en haut de l'écran."),
@@ -443,6 +489,10 @@ T = {
         "lastName": ("Enter your last name.", "Saisissez votre nom de famille."),
         "firstName": ("Enter your first name.", "Saisissez votre prénom."),
         "city": ("Enter the city where you teach.", "Indiquez la ville où vous enseignez."),
+        # Identity's rule (ID-15): letters, spaces, dashes, apostrophes, dots.
+        "cityFormat": ("Enter the name of the city only, without figures or commas.",
+                       "Indiquez le nom de la ville seule, sans chiffre ni virgule."),
+        "nameTooLong": ("{{max}} characters at most.", "{{max}} caractères au plus."),
       },
       "missing": {
         "lastName": ("Enter your last name", "Saisissez votre nom de famille"),
@@ -450,7 +500,11 @@ T = {
         "subjects": ("Choose at least one subject", "Choisissez au moins une matière"),
         "levels": ("Choose at least one level", "Choisissez au moins un niveau"),
         "city": ("Enter your city", "Indiquez votre ville"),
+        "cityFormat": ("Correct the city", "Corrigez la ville"),
+        "nameTooLong": ("Shorten the name", "Raccourcissez le nom"),
         "country": ("Choose your country", "Choisissez votre pays"),
+        "terms": ("Accept the terms of use", "Acceptez les conditions générales d'utilisation"),
+        "privacy": ("Accept the privacy policy", "Acceptez la politique de confidentialité"),
       },
     },
   },

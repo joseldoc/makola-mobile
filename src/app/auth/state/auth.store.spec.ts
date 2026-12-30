@@ -10,13 +10,16 @@ import {
 
 import { Identifier, Invitation, ParentalConsent, Session } from '@core/models/auth.model';
 import { formatIdentifier } from '@core/models/identifier';
-import { AuthApi } from '@core/services/auth-api';
+import { provideI18n } from '@core/i18n';
+import { AuthApi, AuthError } from '@core/services/auth-api';
+import { LanguageStore } from '@core/store/language/language.store';
 import { MockSessionGrants } from '@core/services/mock-session-grants';
 import { SessionGrants } from '@core/services/session-grants';
 import { SessionStore } from '@core/store/session/session.store';
 import { openingOf, restoreSession, seedSession } from '@core/testing/session';
 
 import { consentsRequired, guestOrJoining, joinEntry } from '../auth.routes';
+import { injectFlowErrorText } from '../pages/flow-error-text';
 import { AuthFlowStore } from './auth.store';
 
 const BOTH: ParentalConsent[] = ['CHILD_DATA', 'CROSS_BORDER_TRANSFER'];
@@ -31,21 +34,34 @@ const invitation: Invitation = {
   subject: 'Mathematics',
 };
 
+const CHALLENGE = 'challenge-1';
+
+/** A right code for `account`: its session opens. */
+const sessionOf = (account: Session) => ({ kind: 'session' as const, opening: openingOf(account) });
+
+/** What the flow sends with the code typed. */
+const typedFor = (identifier: Identifier, code = '123456') => ({
+  identifier,
+  challenge: CHALLENGE,
+  code,
+});
+
 /** The server, simulated: it alone says which consents the acceptance asks for. */
 function stubApi(required: ParentalConsent[]) {
   return {
     checkInvitation: vi.fn().mockResolvedValue(invitation),
     requiredConsents: vi.fn().mockResolvedValue(required),
-    requestCode: vi.fn().mockResolvedValue({ resendIn: 45 }),
+    requestCode: vi.fn().mockResolvedValue({ challenge: CHALLENGE, resendIn: 45 }),
     verifyCode: vi.fn().mockResolvedValue(
-      openingOf({
+      sessionOf({
         id: 'a1',
         identifier: kenyan,
         activeRole: 'parent',
         roles: { parent: 'setup' },
       }),
     ),
-    completeProfile: vi.fn(),
+    register: vi.fn(),
+    saveTeacherProfile: vi.fn().mockResolvedValue(undefined),
     saveAlerts: vi.fn(),
   };
 }
@@ -54,6 +70,7 @@ function stubApi(required: ParentalConsent[]) {
 function providers(api: ReturnType<typeof stubApi>) {
   return [
     provideRouter([]),
+    provideI18n(),
     AuthFlowStore,
     { provide: AuthApi, useValue: api },
     { provide: SessionGrants, useClass: MockSessionGrants },
@@ -105,13 +122,15 @@ describe('AuthFlowStore — parental consents in the invitation flow (RI-20)', (
     await store.submitContact(kenyan);
 
     expect(await store.giveConsents(BOTH)).toBe(true);
-    expect(api.requestCode).toHaveBeenCalledWith(kenyan, 'invitation');
+    expect(api.requestCode).toHaveBeenCalledWith(kenyan, 'invitation', expect.any(String));
 
     await store.verifyCode('123456');
-    expect(api.verifyCode).toHaveBeenCalledWith(kenyan, '123456', 'invitation', {
-      invitation,
-      consents: BOTH,
-    });
+    expect(api.verifyCode).toHaveBeenCalledWith(
+      typedFor(kenyan),
+      'invitation',
+      expect.any(String),
+      { invitation, consents: BOTH },
+    );
   });
 
   it('forgets them on a new number, a new invitation, or a decline', async () => {
@@ -186,7 +205,7 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
     localStorage.clear();
     const api = stubApi(required);
     api.verifyCode.mockResolvedValue(
-      openingOf({ ...account, activeRole: 'parent', roles: { teacher: 'ready', parent: 'setup' } }),
+      sessionOf({ ...account, activeRole: 'parent', roles: { teacher: 'ready', parent: 'setup' } }),
     );
     TestBed.configureTestingModule({ providers: providers(api) });
     seedSession(account);
@@ -220,14 +239,10 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
     expect(api.requiredConsents).not.toHaveBeenCalled();
     expect(api.requestCode).not.toHaveBeenCalled();
     expect(store.error()).toBe('other-account');
-    expect(store.errorMessage()).toEqual({
-      key: 'auth.errors.other-account',
-      params: {
-        identifier: formatIdentifier(kenyan),
-        channel: 'phone',
-        account: formatIdentifier(congolese),
-      },
-    });
+    await TestBed.inject(LanguageStore).init();
+    const text = TestBed.runInInjectionContext(() => injectFlowErrorText())();
+    expect(text).toContain(formatIdentifier(kenyan));
+    expect(text).toContain(`signed in with ${formatIdentifier(congolese)}`);
   });
 
   it('the account’s own contact goes on — through the consents when the server asks for some', async () => {
@@ -238,7 +253,7 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
     expect(await store.submitContact(congolese)).toBe('consents');
     expect(api.requiredConsents).toHaveBeenCalledWith(congolese, invitation);
     expect(await store.giveConsents(BOTH)).toBe(true);
-    expect(api.requestCode).toHaveBeenCalledWith(congolese, 'invitation');
+    expect(api.requestCode).toHaveBeenCalledWith(congolese, 'invitation', expect.any(String));
   });
 
   it('the acceptance opens the parent space of the same account, and ends the join', async () => {
@@ -249,10 +264,12 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
 
     await store.verifyCode('123456');
 
-    expect(api.verifyCode).toHaveBeenCalledWith(congolese, '123456', 'invitation', {
-      invitation,
-      consents: [],
-    });
+    expect(api.verifyCode).toHaveBeenCalledWith(
+      typedFor(congolese),
+      'invitation',
+      expect.any(String),
+      { invitation, consents: [] },
+    );
     expect(session.session()?.id).toBe('a1');
     expect(session.activeRole()).toBe('parent');
     expect(session.initialRoute()).toBe('/auth/alerts');
@@ -279,7 +296,7 @@ describe('AuthFlowStore — joining an invitation while signed in (A-23, 8 Novem
 
     expect(store.joiningContact()).toBeNull();
     expect(await store.submitContact(kenyan)).toBe('code');
-    expect(api.requestCode).toHaveBeenCalledWith(kenyan, 'invitation');
+    expect(api.requestCode).toHaveBeenCalledWith(kenyan, 'invitation', expect.any(String));
   });
 
   it('a sign-in or a sign-up from the welcome screen never joins', async () => {
@@ -304,7 +321,7 @@ describe('AuthFlowStore — the space a sign-in opens (A-22)', () => {
     localStorage.clear();
     localStorage.setItem('mk.last-space', JSON.stringify({ a1: lastUsed }));
     const api = stubApi([]);
-    api.verifyCode.mockResolvedValue(openingOf(both));
+    api.verifyCode.mockResolvedValue(sessionOf(both));
     TestBed.configureTestingModule({ providers: providers(api) });
     return { store: TestBed.inject(AuthFlowStore), session: TestBed.inject(SessionStore) };
   }
@@ -393,5 +410,184 @@ describe('joinEntry and guestOrJoining — the invitation screens’ guards (A-2
     await launch({ ...ready, roles: { parent: 'setup' } } as Session);
 
     expect(run(guestOrJoining)).toBe(true);
+  });
+});
+
+describe('AuthFlowStore — one idempotency key per gesture (Identity §6)', () => {
+  afterEach(() => localStorage.clear());
+
+  const network = () => new AuthError('offline', { kind: 'network' });
+  const keyOf = (mock: ReturnType<typeof vi.fn>, call: number, arg: number) =>
+    mock.mock.calls[call][arg] as string;
+
+  it('the same request tried again after no answer goes under the same key', async () => {
+    const { api, store } = setup([]);
+    store.start('sign-in');
+    api.requestCode.mockRejectedValueOnce(network());
+
+    expect(await store.submitContact(congolese)).toBeNull();
+    expect(store.error()).toBe('offline');
+    expect(await store.submitContact(congolese)).toBe('code');
+
+    expect(keyOf(api.requestCode, 1, 2)).toBe(keyOf(api.requestCode, 0, 2));
+  });
+
+  it('a new gesture after a success, or a request changed after a refusal, draws a new key', async () => {
+    const { api, store } = setup([]);
+    store.start('sign-in');
+    await store.submitContact(congolese);
+    // The code went: a resend is a new intention.
+    await store.submitContact(congolese);
+    // Refused for itself (another number to enter): the next request is a new one.
+    api.requestCode.mockRejectedValueOnce(
+      new AuthError('refused', {
+        kind: 'problem',
+        status: 422,
+        code: 'IDENTIFIER_FORMAT',
+        severity: 'error',
+        field: 'identifier',
+        detail: 'Numéro incomplet.',
+        retryAt: null,
+      }),
+    );
+    await store.submitContact(kenyan);
+    await store.submitContact(kenyan);
+
+    const keys = api.requestCode.mock.calls.map((call) => call[2] as string);
+    expect(new Set(keys).size).toBe(4);
+  });
+
+  it('the code typed again after no answer goes under the key of the first try', async () => {
+    const { api, store } = setup([]);
+    store.start('sign-in');
+    await store.submitContact(congolese);
+    api.verifyCode.mockRejectedValueOnce(network());
+
+    expect(await store.verifyCode('123456')).toBeNull();
+    await store.verifyCode('123456');
+
+    expect(keyOf(api.verifyCode, 1, 2)).toBe(keyOf(api.verifyCode, 0, 2));
+  });
+});
+
+describe('AuthFlowStore — a teacher account created at the end of the sign-up (§5.1)', () => {
+  const registration = { token: 'registration-1', expiresIn: 600 };
+  const teaching = { subjects: ['maths'], levels: ['high' as const], city: 'Brazzaville' };
+  const details = {
+    lastName: 'Nkouka',
+    firstName: 'Joseph',
+    country: 'CG' as const,
+    accepted: { terms: true, privacy: true },
+  };
+  const created: Session = {
+    id: 't1',
+    identifier: congolese,
+    name: 'NKOUKA Joseph',
+    activeRole: 'teacher',
+    roles: { teacher: 'setup' },
+  };
+
+  async function registered() {
+    const { api, store } = setup([]);
+    api.verifyCode.mockResolvedValue({ kind: 'registration', registration });
+    api.register.mockResolvedValue(openingOf(created));
+    store.start('sign-up');
+    await store.submitContact(congolese);
+    return { api, store, session: TestBed.inject(SessionStore) };
+  }
+
+  afterEach(() => localStorage.clear());
+
+  it('a right code without an account: no session yet, the registration kept for the profile', async () => {
+    const { store, session } = await registered();
+
+    expect(await store.verifyCode('123456')).toBe('registration');
+
+    expect(store.registration()).toEqual(registration);
+    expect(session.signedIn()).toBe(false);
+  });
+
+  it('the profile creates the account in the interface language, opens its session, then saves the profile', async () => {
+    const { api, store, session } = await registered();
+    await store.verifyCode('123456');
+
+    expect(await store.completeProfile(teaching, details)).toBe(true);
+
+    expect(api.register).toHaveBeenCalledWith(
+      registration,
+      { ...details, language: 'en' },
+      expect.any(String),
+    );
+    expect(api.saveTeacherProfile).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 't1' }),
+      teaching,
+    );
+    expect(session.session()).toMatchObject({ id: 't1', roles: { teacher: 'ready' } });
+    expect(store.registration()).toBeNull();
+  });
+
+  it('a profile refused once the account exists is sent again alone', async () => {
+    const { api, store } = await registered();
+    await store.verifyCode('123456');
+    api.saveTeacherProfile.mockRejectedValueOnce(new AuthError('offline', { kind: 'network' }));
+
+    expect(await store.completeProfile(teaching, details)).toBe(false);
+    expect(await store.completeProfile(teaching, details)).toBe(true);
+
+    expect(api.register).toHaveBeenCalledOnce();
+    expect(api.saveTeacherProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it('an expired registration: a new code to the same contact, the profile typed kept', async () => {
+    const { api, store } = await registered();
+    await store.verifyCode('123456');
+    api.register.mockRejectedValueOnce(new AuthError('registration-expired'));
+    expect(await store.completeProfile(teaching, details)).toBe(false);
+    expect(store.error()).toBe('registration-expired');
+
+    const draft = {
+      lastName: details.lastName,
+      firstName: details.firstName,
+      terms: true,
+      privacy: true,
+      ...teaching,
+      country: details.country,
+    };
+    expect(await store.restartSignUp(draft)).toBe(true);
+
+    expect(api.requestCode).toHaveBeenLastCalledWith(congolese, 'sign-up', expect.any(String));
+    expect(store.draft()).toEqual(draft);
+  });
+});
+
+describe('AuthFlowStore — a sign-up that finds a teacher account (A-21)', () => {
+  afterEach(() => localStorage.clear());
+
+  it('hands over to the sign-in: its contact and its message carried, no session kept', async () => {
+    const { api, store } = setup([]);
+    api.verifyCode.mockRejectedValue(new AuthError('existing-account'));
+    store.start('sign-up');
+    await store.submitContact(congolese);
+
+    expect(await store.verifyCode('123456')).toBeNull();
+
+    expect(store.handover()).toBe(true);
+    expect(store.intent()).toBe('sign-in');
+    expect(store.start('sign-in')).toEqual(congolese);
+    expect(store.error()).toBe('sign-in-instead');
+    expect(store.handover()).toBe(false);
+    expect(TestBed.inject(SessionStore).signedIn()).toBe(false);
+  });
+
+  it('a later visit of the sign-in starts afresh', async () => {
+    const { api, store } = setup([]);
+    api.verifyCode.mockRejectedValue(new AuthError('existing-account'));
+    store.start('sign-up');
+    await store.submitContact(congolese);
+    await store.verifyCode('123456');
+    store.start('sign-in');
+
+    expect(store.start('sign-in')).toBeNull();
+    expect(store.error()).toBeNull();
   });
 });

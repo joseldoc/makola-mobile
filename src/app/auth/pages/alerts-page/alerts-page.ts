@@ -13,6 +13,7 @@ import { SwitchComponent } from '@shared/forms/switch/switch';
 import { FooterActionComponent } from '@shared/actions/footer-action/footer-action';
 
 import { AuthFlowStore } from '../../state/auth.store';
+import { injectFlowErrorText } from '../flow-error-text';
 import { ALERT_OPTIONS, AlertOption, DEFAULT_ALERTS } from '../../models/auth.model';
 
 /**
@@ -29,6 +30,8 @@ import { ALERT_OPTIONS, AlertOption, DEFAULT_ALERTS } from '../../models/auth.mo
 })
 export class AlertsPageComponent {
   protected readonly store = inject(AuthFlowStore);
+  /** The flow's refusal, translated: the server's `detail` first. */
+  protected readonly errorText = injectFlowErrorText();
   private readonly router = inject(Router);
   private readonly language = inject(LanguageStore);
   private readonly t = injectTranslate();

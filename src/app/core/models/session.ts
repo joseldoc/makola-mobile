@@ -43,6 +43,15 @@ export function initialsOf(name: string | undefined): string {
 }
 
 /**
+ * The account's name as the app shows it — « NKOUKA Joseph »: the family name
+ * in upper case, as on class lists (a school convention), then the first name.
+ * Written once: the mock and Identity's adapter both name an account this way.
+ */
+export function accountName(firstName: string, lastName: string): string {
+  return [lastName.trim().toLocaleUpperCase(), firstName.trim()].filter(Boolean).join(' ');
+}
+
+/**
  * `role` takes `status` — added if the account did not hold it. The space shown
  * does not change.
  */

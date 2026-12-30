@@ -18,6 +18,7 @@ import { FooterActionComponent } from '@shared/actions/footer-action/footer-acti
 
 import { AuthBannerComponent, CodeSlotsComponent, CodeSlotsState } from '../../components';
 import { AuthFlowStore } from '../../state/auth.store';
+import { injectFlowErrorText } from '../flow-error-text';
 
 const LENGTH = 6;
 
@@ -30,7 +31,9 @@ const CHANGE_ROUTES: Record<Intent, string> = {
 /**
  * "Code" step container: 6 digits on the dedicated keypad (the system keyboard
  * does not open), checked as soon as the sixth digit is typed, resend after the
- * anti-spam delay (US-P01). A refusal empties the boxes and says what to do.
+ * anti-spam delay (US-P01). A refusal empties the boxes and says what to do;
+ * once the delay is over, a new code can be asked for beside it — a code
+ * expired or exhausted is not typed again.
  */
 @Component({
   selector: 'app-code-page',
@@ -48,6 +51,8 @@ const CHANGE_ROUTES: Record<Intent, string> = {
 })
 export class CodePageComponent {
   protected readonly store = inject(AuthFlowStore);
+  /** The flow's refusal, translated: the server's `detail` first. */
+  protected readonly errorText = injectFlowErrorText();
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
   private readonly t = injectTranslate();
@@ -116,11 +121,17 @@ export class CodePageComponent {
   }
 
   private async verify(): Promise<void> {
-    const session = await this.store.verifyCode(this.code());
-    if (session) {
-      void this.router.navigateByUrl(this.session.initialRoute(), { replaceUrl: true });
-    } else {
-      this.code.set('');
+    const result = await this.store.verifyCode(this.code());
+    if (result) {
+      // No account for this contact: the teacher profile creates it at its end.
+      const next = result === 'registration' ? '/auth/profile' : this.session.initialRoute();
+      void this.router.navigateByUrl(next, { replaceUrl: true });
+      return;
+    }
+    this.code.set('');
+    // A sign-up found a teacher account (A-21): the sign-in, its contact entered.
+    if (this.store.handover()) {
+      void this.router.navigateByUrl(CHANGE_ROUTES['sign-in'], { replaceUrl: true });
     }
   }
 }

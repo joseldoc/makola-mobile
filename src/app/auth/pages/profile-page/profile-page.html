@@ -1,7 +1,7 @@
 <div class="page">
   <app-bar
     [title]="stepKey() + '.title' | transloco"
-    [subtitle]="stepKey() + '.subtitle' | transloco"
+    [subtitle]="stepKey() + '.subtitle' | transloco: position()"
     role="teacher"
     [showBack]="step() > 0"
     [scrolled]="scrolled()"
@@ -10,12 +10,17 @@
 
   <form class="content" #content novalidate (submit)="next($event)" (scroll)="onScroll($event)">
     <p class="intro">{{ stepKey() + '.intro' | transloco }}</p>
+    @if (step() === 0) {
+      @if (noAccountYet) {
+        <p class="intro">{{ 'auth.profile.noAccountYet' | transloco }}</p>
+      }
+      @if (keepsParentSpace()) {
+        <p class="intro">{{ 'auth.profile.keepsParentSpace' | transloco }}</p>
+      }
+    }
 
-    @switch (step()) {
-      @case (0) {
-        @if (keepsParentSpace()) {
-          <p class="intro">{{ 'auth.profile.keepsParentSpace' | transloco }}</p>
-        }
+    @switch (stepName()) {
+      @case ('identity') {
         <app-text-field
           [formField]="form.lastName"
           [label]="'auth.profile.lastName' | transloco"
@@ -36,9 +41,23 @@
             <span class="preview-name">{{ preview() }}</span>
           </div>
         }
+        <!-- RI-16: both documents, accepted one by one, never ticked in advance. -->
+        <fieldset class="group">
+          <legend class="group-title">{{ 'auth.profile.documentsTitle' | transloco }}</legend>
+          <app-checkbox
+            [label]="'auth.profile.terms' | transloco"
+            [checked]="model().terms"
+            (checkedChange)="accept('terms', $event)"
+          />
+          <app-checkbox
+            [label]="'auth.profile.privacy' | transloco"
+            [checked]="model().privacy"
+            (checkedChange)="accept('privacy', $event)"
+          />
+        </fieldset>
       }
 
-      @case (1) {
+      @case ('subjects') {
         <fieldset class="group">
           <legend class="group-title">{{ 'auth.profile.subjectsTitle' | transloco }}</legend>
           @for (s of subjects; track s.value) {
@@ -63,7 +82,7 @@
         </fieldset>
       }
 
-      @case (2) {
+      @case ('city') {
         @if (deducedCountry(); as deduced) {
           <section class="country" [attr.aria-label]="'auth.profile.country' | transloco">
             <span class="preview-label">{{ 'auth.profile.country' | transloco }}</span>
@@ -114,8 +133,13 @@
       }
     }
 
-    @if (store.errorMessage(); as error) {
-      <p class="error-text" role="alert">{{ error.key | transloco: error.params }}</p>
+    @if (errorText(); as error) {
+      <p class="error-text" role="alert">{{ error }}</p>
+      @if (store.error() === 'registration-expired') {
+        <button type="button" class="text-action" (click)="newCode()">
+          {{ 'auth.profile.newCode' | transloco }}
+        </button>
+      }
     }
   </form>
 

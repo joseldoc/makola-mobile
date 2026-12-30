@@ -126,7 +126,17 @@
       "parental-consent-required": "A consent required for this invitation is missing. Go back, continue again and tick each box shown.",
       "consents-declined": "No link was made: without the consents requested, your child cannot be followed in @makola. If you change your mind, enter the code again before it expires.",
       "other-account": "This phone is signed in with {{account}}: the invitation is accepted for that contact. If it was sent to {{identifier}}, sign out, then enter the code again from the welcome screen.",
-      "unexpected": "The server did not answer. Try again in a moment."
+      "unexpected": "The server did not answer. Try again in a moment.",
+      "code-expired": "This code can no longer be used. Ask for a new code.",
+      "sign-in-instead": "{{identifier}} already has a teacher account: sign in with it. Ask for a new code below.",
+      "registration-expired": "The time to create the account has run out. Ask for a new code: what you entered is kept.",
+      "session-expired": "Your session has ended. Sign in again with a new code.",
+      "closure-requested": "You asked for this account to be closed: it no longer opens until the closure takes effect. Cancelling it from the app is not possible yet: contact @makola support.",
+      "recovery-pending": "@makola support is recovering this account: it now opens only with the new contact chosen. Sign in with that contact.",
+      "no-space": "This account has neither a teacher nor a parent space: for now, the app serves teachers and parents only. To teach with this account, use “Create a teacher account”.",
+      "confirmation-required": "This account has not been used for over 6 months: a sign-in by SMS must be confirmed with a code sent to its other contact, which the app cannot ask for yet. If the account has an email address, sign in with it.",
+      "second-factor-required": "This is an administration account: its sign-in needs a second factor, which the app does not offer. Sign in with a teacher or parent account.",
+      "invitation-unavailable": "Joining with an invitation code is not available in this version of the app yet. Keep the code: it stays valid until its expiry date."
     },
     "phone": {
       "label": "Phone",
@@ -294,20 +304,25 @@
       "steps": {
         "identity": {
           "title": "Who are you?",
-          "subtitle": "Step 1 of 3 · Identity",
+          "subtitle": "Step {{n}} of {{total}} · Identity",
           "intro": "Your name as parents and schools will read it."
         },
         "subjects": {
           "title": "Your subjects",
-          "subtitle": "Step 2 of 3 · Teaching",
+          "subtitle": "Step {{n}} of {{total}} · Teaching",
           "intro": "What you teach, and at which level. You can add more later."
         },
         "city": {
           "title": "Where do you teach?",
-          "subtitle": "Step 3 of 3 · City",
+          "subtitle": "Step {{n}} of {{total}} · City",
           "intro": "Your city is enough: you will never be asked for your exact address."
         }
       },
+      "noAccountYet": "No account uses this contact yet: these steps create a teacher account.",
+      "documentsTitle": "Conditions of use",
+      "terms": "I accept the terms of use",
+      "privacy": "I accept the privacy policy",
+      "newCode": "Ask for a new code",
       "keepsParentSpace": "Your account already has a parent space: it stays as it is. Once your profile is done, you will go from one space to the other from your account, at the top of the screen.",
       "lastName": "Last name",
       "firstName": "First name",
@@ -324,7 +339,9 @@
       "errors": {
         "lastName": "Enter your last name.",
         "firstName": "Enter your first name.",
-        "city": "Enter the city where you teach."
+        "city": "Enter the city where you teach.",
+        "cityFormat": "Enter the name of the city only, without figures or commas.",
+        "nameTooLong": "{{max}} characters at most."
       },
       "missing": {
         "lastName": "Enter your last name",
@@ -332,7 +349,11 @@
         "subjects": "Choose at least one subject",
         "levels": "Choose at least one level",
         "city": "Enter your city",
-        "country": "Choose your country"
+        "cityFormat": "Correct the city",
+        "nameTooLong": "Shorten the name",
+        "country": "Choose your country",
+        "terms": "Accept the terms of use",
+        "privacy": "Accept the privacy policy"
       }
     }
   },
